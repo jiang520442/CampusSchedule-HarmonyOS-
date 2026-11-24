@@ -1,0 +1,422 @@
+import { AppContainer } from '../common/AppContainer';
+import { AppConstants } from '../common/AppConstants';
+import { AppTheme } from '../common/AppTheme';
+import { RouteNames, EmptyRouteParam } from '../common/RouteNames';
+import { SemesterConfig, createDefaultSemester } from '../domain/SemesterConfig';
+import { resolveTeachingWeek, formatDateMs, formatMonthDay, isBeforeSemesterStart, semesterFirstMondayMs } from '../domain/ScheduleRules';
+import { StepperControl } from '../components/StepperControl';
+import { CampusLoadingView } from '../components/StateViews';
+import { ReminderService } from '../common/ReminderService';
+import { AppLogger } from '../common/AppLogger';
+
+/**
+ * 设置页（FR-08）。
+ * 配置项：学期名称、开学日期、总周数、课前提醒、周末显示、数据管理。
+ * 采用「改完点保存」而非即时写入，避免频繁触发 Preferences flush。
+ */
+@Component
+export struct SettingsPage {
+  navStack: NavPathStack = new NavPathStack();
+
+  @State isLoading: boolean = true;
+  @State isSaving: boolean = false;
+
+  @State semesterNameText: string = AppConstants.DEFAULT_SEMESTER_NAME;
+  @State startDateMs: number = Date.now();
+  @State totalWeeks: number = AppConstants.DEFAULT_TOTAL_WEEKS;
+  @State remindEnabled: boolean = true;
+  @State remindAheadMinutes: number = AppConstants.DEFAULT_REMIND_AHEAD;
+  @State showWeekend: boolean = true;
+  @State currentWeekPreview: number = 1;
+  @State weekPreviewHint: string = '';
+  /** 开学日的完整展示，含星期 */
+  @State startDayLabelText: string = '';
+  /** 第 1 周的自然周范围 */
+  @State firstWeekRangeText: string = '';
+
+  private async loadConfig(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const nowMs: number = Date.now();
+      const conf: SemesterConfig = await AppContainer.settingsRepo.load(nowMs);
+      this.semesterNameText = conf.semesterName;
+      this.startDateMs = conf.startDateMs;
+      this.totalWeeks = conf.totalWeeks;
+      this.remindEnabled = conf.remindEnabled;
+      this.remindAheadMinutes = conf.remindAheadMinutes;
+      this.showWeekend = conf.showWeekend;
+      this.refreshPreview();
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : '读取配置失败';
+      this.getUIContext().getPromptAction().showToast({ message: `读取配置失败：${message}` });
+      AppLogger.error(`设置页加载失败: ${message}`);
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  private refreshPreview(): void {
+    const draft: SemesterConfig = createDefaultSemester(Date.now(), this.semesterNameText,
+      this.totalWeeks, this.remindAheadMinutes);
+    draft.startDateMs = this.startDateMs;
+
+    const jsDay: number = new Date(this.startDateMs).getDay();
+    const dayIndex: number = jsDay === 0 ? 7 : jsDay;
+    this.startDayLabelText = `${formatDateMs(this.startDateMs)}（${AppConstants.WEEKDAY_FULL_LABELS[dayIndex - 1]}）`;
+
+    const firstMonday: number = semesterFirstMondayMs(draft);
+    const lastDayMs: number = firstMonday + 6 * 24 * 60 * 60 * 1000;
+    this.firstWeekRangeText = `第 1 周：${formatMonthDay(firstMonday)} ~ ${formatMonthDay(lastDayMs)}`;
+
+    this.currentWeekPreview = resolveTeachingWeek(draft, Date.now());
+    if (isBeforeSemesterStart(draft, Date.now())) {
+      this.weekPreviewHint = '开学日期在未来，当前按第 1 周显示';
+    } else {
+      this.weekPreviewHint = `今天是第 ${this.currentWeekPreview} 周`;
+    }
+  }
+
+  private pickStartDate(): void {
+    this.getUIContext().showDatePickerDialog({
+      selected: new Date(this.startDateMs),
+      onDateAccept: (value: Date): void => {
+        const next: Date = new Date(value.getFullYear(), value.getMonth(), value.getDate(), 0, 0, 0, 0);
+        this.startDateMs = next.getTime();
+        this.refreshPreview();
+      }
+    });
+  }
+
+  private async save(): Promise<void> {
+    if (this.isSaving) {
+      return;
+    }
+    this.isSaving = true;
+    try {
+      const conf: SemesterConfig = createDefaultSemester(Date.now(), this.semesterNameText.trim(),
+        this.totalWeeks, this.remindAheadMinutes);
+      conf.startDateMs = this.startDateMs;
+      conf.remindEnabled = this.remindEnabled;
+      conf.showWeekend = this.showWeekend;
+      conf.semesterName = this.semesterNameText.trim().length > 0
+        ? this.semesterNameText.trim() : AppConstants.DEFAULT_SEMESTER_NAME;
+      await AppContainer.settingsRepo.save(conf);
+      AppContainer.notifyAfterPop();
+      ReminderService.rebuildFromStorage();
+      this.getUIContext().getPromptAction().showToast({ message: '设置已保存' });
+      this.navStack.pop();
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : '保存失败';
+      this.getUIContext().getPromptAction().showToast({ message: `保存失败：${message}` });
+      AppLogger.error(`保存设置失败: ${message}`);
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  private confirmClearData(): void {
+    this.getUIContext().showAlertDialog({
+      title: '清空全部数据',
+      message: '将删除所有课程与作业考试记录，且不可恢复。确定继续吗？',
+      primaryButton: {
+        value: '取消',
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '确定清空',
+        fontColor: $r('app.color.danger'),
+        action: (): void => {
+          this.performClearData();
+        }
+      }
+    });
+  }
+
+  private async performClearData(): Promise<void> {
+    try {
+      await AppContainer.courseRepo.clearAll();
+      await AppContainer.taskRepo.clearAll();
+      AppContainer.notifyScheduleChanged();
+      this.getUIContext().getPromptAction().showToast({ message: '数据已清空' });
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : '清空失败';
+      this.getUIContext().getPromptAction().showToast({ message: `清空失败：${message}` });
+      AppLogger.error(`清空数据失败: ${message}`);
+    }
+  }
+
+  private openDataTransfer(): void {
+    const param: EmptyRouteParam = { from: 'settings-data' };
+    this.navStack.pushPath({ name: RouteNames.DATA_TRANSFER, param: param });
+  }
+
+  private openAbout(): void {
+    const param: EmptyRouteParam = { from: 'settings' };
+    this.navStack.pushPath({ name: RouteNames.ABOUT, param: param });
+  }
+
+  @Builder
+  SemesterSection() {
+    Column({ space: AppTheme.SPACE_MD }) {
+      Row() {
+        Text('学期名称')
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontColor($r('app.color.text_secondary'))
+          .width(72)
+        TextInput({ placeholder: '如：2026-2027 秋季', text: this.semesterNameText })
+          .layoutWeight(1)
+          .height(40)
+          .backgroundColor($r('app.color.bg_subtle'))
+          .borderRadius(AppTheme.RADIUS_SM)
+          .onChange((value: string): void => {
+            this.semesterNameText = value;
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Column({ space: 4 }) {
+        Row() {
+          Text('开学第一天')
+            .fontSize(AppTheme.FONT_SMALL)
+            .fontColor($r('app.color.text_secondary'))
+            .width(72)
+          Text(this.startDayLabelText)
+            .fontSize(AppTheme.FONT_BODY)
+            .fontColor($r('app.color.brand_primary'))
+            .layoutWeight(1)
+            .textAlign(TextAlign.End)
+            .onClick((): void => {
+              this.pickStartDate();
+            })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+
+        Text(this.firstWeekRangeText)
+          .fontSize(AppTheme.FONT_CAPTION)
+          .fontColor($r('app.color.text_tertiary'))
+          .width('100%')
+          .textAlign(TextAlign.End)
+      }
+      .width('100%')
+
+      Row() {
+        Text('总周数')
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontColor($r('app.color.text_secondary'))
+          .width(72)
+        Row() {
+          StepperControl({
+            stepValue: this.totalWeeks,
+            stepMin: AppConstants.MIN_TOTAL_WEEKS,
+            stepMax: AppConstants.MAX_TOTAL_WEEKS,
+            stepSuffix: ' 周',
+            onStepChange: (nextValue: number): void => {
+              this.totalWeeks = nextValue;
+              this.refreshPreview();
+            }
+          })
+        }
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.End)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Text(this.weekPreviewHint)
+        .fontSize(AppTheme.FONT_CAPTION)
+        .fontColor($r('app.color.text_tertiary'))
+        .width('100%')
+    }
+    .width('100%')
+    .padding(AppTheme.SPACE_LG)
+    .backgroundColor($r('app.color.bg_card'))
+    .borderRadius(AppTheme.RADIUS_LG)
+  }
+
+  @Builder
+  PreferenceSection() {
+    Column({ space: AppTheme.SPACE_MD }) {
+      Row() {
+        Column({ space: 2 }) {
+          Text('课前提醒')
+            .fontSize(AppTheme.FONT_BODY)
+            .fontColor($r('app.color.text_primary'))
+          Text('按课程时间提前通知')
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor($r('app.color.text_tertiary'))
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Toggle({ type: ToggleType.Switch, isOn: this.remindEnabled })
+          .selectedColor($r('app.color.brand_primary'))
+          .onChange((isOn: boolean): void => {
+            this.remindEnabled = isOn;
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      if (this.remindEnabled) {
+        Row() {
+          Text('提前')
+            .fontSize(AppTheme.FONT_SMALL)
+            .fontColor($r('app.color.text_secondary'))
+            .width(72)
+          Row() {
+            StepperControl({
+              stepValue: this.remindAheadMinutes,
+              stepMin: 5,
+              stepMax: 60,
+              stepSuffix: ' 分钟',
+              onStepChange: (nextValue: number): void => {
+                this.remindAheadMinutes = nextValue;
+              }
+            })
+          }
+          .layoutWeight(1)
+          .justifyContent(FlexAlign.End)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+      }
+
+      Divider().color($r('app.color.divider'))
+
+      Row() {
+        Column({ space: 2 }) {
+          Text('显示周末')
+            .fontSize(AppTheme.FONT_BODY)
+            .fontColor($r('app.color.text_primary'))
+          Text('关闭后课表只显示周一到周五')
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor($r('app.color.text_tertiary'))
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Toggle({ type: ToggleType.Switch, isOn: this.showWeekend })
+          .selectedColor($r('app.color.brand_primary'))
+          .onChange((isOn: boolean): void => {
+            this.showWeekend = isOn;
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+    }
+    .width('100%')
+    .padding(AppTheme.SPACE_LG)
+    .backgroundColor($r('app.color.bg_card'))
+    .borderRadius(AppTheme.RADIUS_LG)
+  }
+
+  @Builder
+  DataSection() {
+    Column() {
+      Row() {
+        Text('导入与导出')
+          .fontSize(AppTheme.FONT_BODY)
+          .fontColor($r('app.color.text_primary'))
+          .layoutWeight(1)
+        Text('›')
+          .fontSize(18)
+          .fontColor($r('app.color.text_tertiary'))
+      }
+      .width('100%')
+      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
+      .onClick((): void => {
+        this.openDataTransfer();
+      })
+
+      Divider().color($r('app.color.divider'))
+
+      Row() {
+        Text('关于课程表')
+          .fontSize(AppTheme.FONT_BODY)
+          .fontColor($r('app.color.text_primary'))
+          .layoutWeight(1)
+        Text('›')
+          .fontSize(18)
+          .fontColor($r('app.color.text_tertiary'))
+      }
+      .width('100%')
+      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
+      .onClick((): void => {
+        this.openAbout();
+      })
+
+      Divider().color($r('app.color.divider'))
+
+      Row() {
+        Text('清空全部数据')
+          .fontSize(AppTheme.FONT_BODY)
+          .fontColor($r('app.color.danger'))
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
+      .onClick((): void => {
+        this.confirmClearData();
+      })
+    }
+    .width('100%')
+    .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
+    .backgroundColor($r('app.color.bg_card'))
+    .borderRadius(AppTheme.RADIUS_LG)
+  }
+
+  build() {
+    NavDestination() {
+      if (this.isLoading) {
+        CampusLoadingView({ loadingHint: '正在读取设置…' })
+      } else {
+        Column() {
+          Scroll() {
+            Column({ space: AppTheme.SPACE_MD }) {
+              this.SemesterSection()
+              this.PreferenceSection()
+              this.DataSection()
+            }
+            .width('100%')
+            .padding(AppTheme.SPACE_LG)
+          }
+          .layoutWeight(1)
+          .width('100%')
+          .align(Alignment.TopStart)
+          .scrollBar(BarState.Off)
+
+          Row() {
+            Button(this.isSaving ? '保存中…' : '保存设置')
+              .width('100%')
+              .height(AppTheme.TOUCH_MIN + 4)
+              .fontSize(AppTheme.FONT_BODY)
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.brand_primary'))
+              .borderRadius(AppTheme.RADIUS_MD)
+              .enabled(!this.isSaving)
+              .onClick((): void => {
+                this.save();
+              })
+          }
+          .width('100%')
+          .padding({
+            left: AppTheme.SPACE_LG,
+            right: AppTheme.SPACE_LG,
+            top: AppTheme.SPACE_SM,
+            bottom: AppTheme.SPACE_LG
+          })
+        }
+        .width('100%')
+        .height('100%')
+      }
+    }
+    .title('设置')
+    .backgroundColor($r('app.color.bg_page'))
+    .onReady((context: NavDestinationContext): void => {
+      this.loadConfig();
+    })
+  }
+}

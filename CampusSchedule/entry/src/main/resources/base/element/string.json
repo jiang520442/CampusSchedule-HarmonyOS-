@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "校园课程表主模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "校园课程表"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "课程表"
+    },
+    {
+      "name": "reason_publish_reminder",
+      "value": "用于在上课前按你设置的时间提醒上课"
+    }
+  ]
+}

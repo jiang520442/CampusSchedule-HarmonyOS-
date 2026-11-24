@@ -1,0 +1,15 @@
+# 构建产物与缓存
+CampusSchedule/build/
+CampusSchedule/.hvigor/
+CampusSchedule/.idea/
+CampusSchedule/entry/build/
+CampusSchedule/oh_modules/
+CampusSchedule/**/build/
+
+# 压缩包
+*.zip
+
+# 系统与 IDE
+.DS_Store
+Thumbs.db
+*.log
