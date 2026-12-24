@@ -7,6 +7,7 @@ import { SettingsPage } from './SettingsPage';
 import { AboutPage } from './AboutPage';
 import { DataTransferPage } from './DataTransferPage';
 import { ZfImportPage } from './ZfImportPage';
+import { GradesPage } from './GradesPage';
 import { RouteNames } from '../common/RouteNames';
 
 /**
@@ -37,6 +38,8 @@ struct Index {
       DataTransferPage({ navStack: this.navStack })
     } else if (name === RouteNames.ZF_IMPORT) {
       ZfImportPage({ navStack: this.navStack })
+    } else if (name === RouteNames.GRADES) {
+      GradesPage({ navStack: this.navStack })
     }
   }
 

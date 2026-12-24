@@ -3,7 +3,7 @@ import { AppConstants } from '../common/AppConstants';
 import { AppTheme } from '../common/AppTheme';
 import { CourseEditParam } from '../common/RouteNames';
 import { CourseInfo, CourseWeekType, createEmptyCourse } from '../domain/CourseInfo';
-import { findConflictCourse } from '../domain/ScheduleRules';
+import { findConflictCourse, parseWeekSetText, resolveTeachingWeek } from '../domain/ScheduleRules';
 import { StepperControl } from '../components/StepperControl';
 import { CampusLoadingView } from '../components/StateViews';
 import { ReminderService } from '../common/ReminderService';
@@ -23,10 +23,10 @@ export struct CourseEditPage {
   @State isLoading: boolean = true;
   @State isSaving: boolean = false;
   @State totalWeeksLimit: number = AppConstants.DEFAULT_TOTAL_WEEKS;
-  /** 编辑既有课程时保留其离散周次；一旦用户改动周次区间就视为改写为连续区间 */
-  @State originalWeekSet: string = '';
-  @State originalStartWeek: number = 1;
-  @State originalEndWeek: number = 16;
+  /** 当前教学周：冲突检测只比较本周及以后，已结课旧周次不再误报 */
+  @State currentTeachingWeek: number = 1;
+  /** 离散周次文本（可选），支持 "1-5,7-18"；非空时优先于起止周 */
+  @State weekSetTextInput: string = '';
 
   @State courseNameText: string = '';
   @State teacherText: string = '';
@@ -45,6 +45,7 @@ export struct CourseEditPage {
     try {
       const conf = await AppContainer.settingsRepo.load(Date.now());
       this.totalWeeksLimit = conf.totalWeeks;
+      this.currentTeachingWeek = resolveTeachingWeek(conf, Date.now());
 
       if (this.editCourseId.length === 0) {
         this.isNewCourse = true;
@@ -78,9 +79,7 @@ export struct CourseEditPage {
       this.selectedWeekType = found.weekType as number;
       this.selectedColor = found.colorHex;
       this.remarkText = found.remarkText;
-      this.originalWeekSet = found.weekSetText;
-      this.originalStartWeek = found.startWeek;
-      this.originalEndWeek = found.endWeek;
+      this.weekSetTextInput = found.weekSetText;
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '读取失败';
       this.getUIContext().getPromptAction().showToast({ message: `读取失败：${message}` });
@@ -101,9 +100,7 @@ export struct CourseEditPage {
     candidate.endPeriod = this.selectedEndPeriod;
     candidate.startWeek = this.selectedStartWeek;
     candidate.endWeek = this.selectedEndWeek;
-    const weeksTouched: boolean = this.selectedStartWeek !== this.originalStartWeek
-      || this.selectedEndWeek !== this.originalEndWeek;
-    candidate.weekSetText = weeksTouched ? '' : this.originalWeekSet;
+    candidate.weekSetText = this.weekSetTextInput.trim();
     candidate.weekType = this.selectedWeekType === CourseWeekType.ODD_WEEK
       ? CourseWeekType.ODD_WEEK
       : (this.selectedWeekType === CourseWeekType.EVEN_WEEK
@@ -124,16 +121,30 @@ export struct CourseEditPage {
       this.getUIContext().getPromptAction().showToast({ message: '起始节次不能大于结束节次' });
       return;
     }
-    if (this.selectedStartWeek > this.selectedEndWeek) {
+    // 离散周次（支持 "1-5,7-18" 区间写法）优先，统一展开成集合后入库；
+    // 留空时按起止周连续区间处理。
+    const discreteText: string = this.weekSetTextInput.trim();
+    if (discreteText.length === 0 && this.selectedStartWeek > this.selectedEndWeek) {
       this.getUIContext().getPromptAction().showToast({ message: '起始周不能大于结束周' });
+      return;
+    }
+    if (discreteText.length > 0 && parseWeekSetText(discreteText).length === 0) {
+      this.getUIContext().getPromptAction().showToast({ message: '周次格式不正确，示例：1-5,7-18' });
       return;
     }
 
     this.isSaving = true;
     const candidate: CourseInfo = this.buildCandidate();
+    if (candidate.weekSetText.length > 0) {
+      const parsedWeeks: number[] = parseWeekSetText(candidate.weekSetText);
+      candidate.weekSetText = parsedWeeks.join(',');
+      candidate.startWeek = parsedWeeks[0];
+      candidate.endWeek = parsedWeeks[parsedWeeks.length - 1];
+    }
     try {
       const list: CourseInfo[] = await AppContainer.courseRepo.listAll();
-      const conflict: CourseInfo | undefined = findConflictCourse(candidate, list);
+      const conflict: CourseInfo | undefined =
+        findConflictCourse(candidate, list, this.currentTeachingWeek);
       if (conflict !== undefined) {
         this.getUIContext().getPromptAction().showToast({
           message: `与「${conflict.courseName}」时间冲突，请调整后再保存`
@@ -302,6 +313,7 @@ export struct CourseEditPage {
             stepSuffix: '周',
             onStepChange: (nextValue: number): void => {
               this.selectedStartWeek = nextValue;
+              this.weekSetTextInput = '';
             }
           })
           Text('至')
@@ -314,11 +326,30 @@ export struct CourseEditPage {
             stepSuffix: '周',
             onStepChange: (nextValue: number): void => {
               this.selectedEndWeek = nextValue;
+              this.weekSetTextInput = '';
             }
           })
         }
         .layoutWeight(1)
         .justifyContent(FlexAlign.End)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Row() {
+        Text('离散周次')
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontColor($r('app.color.text_secondary'))
+          .width(60)
+        TextInput({ placeholder: '可选，如 1-5,7-18；留空按起止周', text: this.weekSetTextInput })
+          .layoutWeight(1)
+          .height(40)
+          .fontSize(AppTheme.FONT_SMALL)
+          .backgroundColor($r('app.color.bg_subtle'))
+          .borderRadius(AppTheme.RADIUS_SM)
+          .onChange((value: string): void => {
+            this.weekSetTextInput = value;
+          })
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)

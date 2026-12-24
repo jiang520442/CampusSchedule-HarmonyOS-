@@ -104,6 +104,27 @@ export class RdbTaskRepository implements TaskRepository {
     await store.delete(predicates);
   }
 
+  /** 整表替换（备份导入场景），单事务提交，失败回滚 */
+  async replaceAll(tasks: CampusTaskItem[]): Promise<void> {
+    const store: relationalStore.RdbStore = this.requireStore();
+    const transaction: relationalStore.Transaction = await store.createTransaction();
+    try {
+      const clearPredicates: relationalStore.RdbPredicates =
+        new relationalStore.RdbPredicates(AppConstants.TABLE_TASK);
+      await transaction.delete(clearPredicates);
+      for (let index: number = 0; index < tasks.length; index++) {
+        const item: CampusTaskItem = tasks[index];
+        const taskId: string = item.taskId.length > 0 ? item.taskId : this.newId();
+        await transaction.insert(AppConstants.TABLE_TASK, this.toBucket(item, taskId));
+      }
+      await transaction.commit();
+    } catch (error) {
+      await transaction.rollback();
+      AppLogger.error(`事项 replaceAll 失败已回滚: ${JSON.stringify(error)}`);
+      throw error as Error;
+    }
+  }
+
   private newId(): string {
     return `t_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
   }

@@ -3,6 +3,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { window } from '@kit.ArkUI';
 import { AppContainer } from '../common/AppContainer';
 import { AppLogger } from '../common/AppLogger';
+import { ReminderService } from '../common/ReminderService';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
@@ -45,6 +46,10 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     AppLogger.info('EntryAbility onForeground');
+    // 回到前台时按当前时间重排提醒
+    if (AppContainer.isReady()) {
+      ReminderService.rebuildFromStorage();
+    }
   }
 
   onBackground(): void {

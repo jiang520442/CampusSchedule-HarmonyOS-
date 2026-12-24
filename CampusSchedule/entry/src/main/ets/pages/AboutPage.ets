@@ -76,7 +76,7 @@ export struct AboutPage {
             Divider().color($r('app.color.divider'))
             this.InfoRow('状态管理', 'V1（@State / @Prop / @Link）')
             Divider().color($r('app.color.divider'))
-            this.InfoRow('数据存储', 'RelationalStore + Preferences')
+            this.InfoRow('数据存储', 'RelationalStore（课程 / 事项 / 成绩）+ Preferences')
             Divider().color($r('app.color.divider'))
             this.InfoRow('兼容版本', 'HarmonyOS 5.0.0 及以上')
           }
@@ -86,16 +86,21 @@ export struct AboutPage {
           .borderRadius(AppTheme.RADIUS_LG)
 
           this.ParagraphBlock('能做什么',
-            '以周为单位浏览课表，支持单双周与教学周过滤；课程支持手动录入、编辑与删除，并在保存前做时间冲突检测；'
-              + '作业与考试可登记截止时间并显示倒计时；学期起止日期可配置，自动推算当前教学周。')
+            '以周为单位浏览课表，支持单双周与离散/区间周次过滤；课程支持手动录入、编辑与删除，并在保存前做时间冲突检测；'
+              + '作业与考试可登记截止时间并显示倒计时；教务系统账号密码登录后可同时抓取课表与各学期成绩（含补考、重修），'
+              + '成绩页按学年学期查看、统计与筛选；一份 JSON 可导出课表、事项、成绩与学期配置，导入自动识别并只替换文件包含的部分；'
+              + '学期起止日期可配置，自动推算当前教学周。')
 
           this.ParagraphBlock('数据与隐私',
-            '全部课程与事项数据仅保存在本机应用沙箱内，不上传服务器、不采集个人信息、不申请与功能无关的权限。'
-              + '卸载应用或在设置页清空数据后，本地记录会被彻底删除。')
+            '全部课程、事项、成绩与学期配置仅保存在本机应用沙箱内，不上传服务器、不采集个人信息。'
+              + '教务系统导入在应用内 WebView 中完成，学号与密码只提交给你所访问的学校教务系统；'
+              + '默认不保存登录态（进入导入页会清除 Cookie 与缓存），只有勾选「记住账号密码」后才保留。'
+              + '应用仅申请联网（教务导入）与代理提醒（课前提醒）权限。')
 
           this.ParagraphBlock('当前版本边界',
-            `课表数据默认按 ${AppConstants.DEFAULT_PERIODS.length} 节/天展示，作息时间使用内置默认值；`
-              + '桌面服务卡片与课前提醒将在后续版本接入。当前构建成果以编译验证为准，未做真机实测。')
+            `课表数据默认按 ${AppConstants.DEFAULT_PERIODS.length} 节/天展示，作息时间使用内置默认值（南宁学院 2026-2027 学年）；`
+              + '桌面服务卡片尚未实现。课前提醒使用系统代理提醒，已按当前教学周过滤单双周、离散周次与结课课程，'
+              + '但受模拟器提醒配额限制，真机效果仍待验证。')
         }
         .width('100%')
         .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, bottom: AppTheme.SPACE_XL })

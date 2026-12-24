@@ -51,6 +51,38 @@
     {
       "name": "warning",
       "value": "#F0A94A"
+    },
+    {
+      "name": "grade_excellent_bg",
+      "value": "#1E2C44"
+    },
+    {
+      "name": "grade_excellent_fg",
+      "value": "#8CB4FF"
+    },
+    {
+      "name": "grade_good_bg",
+      "value": "#17352C"
+    },
+    {
+      "name": "grade_good_fg",
+      "value": "#5FD0AE"
+    },
+    {
+      "name": "grade_fail_bg",
+      "value": "#3A1F22"
+    },
+    {
+      "name": "grade_fail_fg",
+      "value": "#FF7B7F"
+    },
+    {
+      "name": "grade_unknown_bg",
+      "value": "#242830"
+    },
+    {
+      "name": "grade_unknown_fg",
+      "value": "#A0A6B0"
     }
   ]
 }

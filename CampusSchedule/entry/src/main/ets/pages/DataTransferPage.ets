@@ -8,7 +8,16 @@ import { AppConstants } from '../common/AppConstants';
 import { AppTheme } from '../common/AppTheme';
 import { BackupPayload, buildBackupJson, parseBackupJson } from '../common/BackupService';
 import { CourseInfo } from '../domain/CourseInfo';
+import { CampusTaskItem } from '../domain/CampusTaskItem';
+import { GradeRecord } from '../domain/GradeRecord';
 import { SemesterConfig } from '../domain/SemesterConfig';
+import { formatDateMs } from '../domain/ScheduleRules';
+import {
+  gradeAttemptNote,
+  gradeLevelLabel,
+  gradeLevelOf,
+  gradeScoreDisplay
+} from '../domain/GradeRules';
 import { AppLogger } from '../common/AppLogger';
 import { ReminderService } from '../common/ReminderService';
 import { EmptyRouteParam, RouteNames } from '../common/RouteNames';
@@ -16,9 +25,10 @@ import { EmptyRouteParam, RouteNames } from '../common/RouteNames';
 const BACKUP_FILE_NAME: string = 'schedule-backup.json';
 
 /**
- * 课表导入导出（FR-04）。
- * 导出：生成 JSON → 写入应用沙箱 → 同时复制到剪贴板，便于粘贴到电脑或其他应用。
- * 导入：从剪贴板读取 → 解析校验 → 预览条数 → 二次确认后整表替换（走事务）。
+ * 导入与导出（FR-04，统一备份）。
+ * 导出：课表 + 事项 + 成绩 + 学期配置打包成一份 JSON，写入应用沙箱并复制到剪贴板。
+ * 导入：文件选择器 / 剪贴板 → 自动识别完整备份、仅课表或仅成绩 JSON →
+ * 预览包含的部分 → 二次确认 → 按文件实际包含的部分分别整表替换。
  */
 @Component
 export struct DataTransferPage {
@@ -26,12 +36,21 @@ export struct DataTransferPage {
 
   @State exportPath: string = '';
   @State exportCourseCount: number = 0;
+  @State exportTaskCount: number = 0;
+  @State exportGradeCount: number = 0;
   @State isExporting: boolean = false;
 
   @State importRawText: string = '';
-  @State importCourseCount: number = 0;
   @State hasParsed: boolean = false;
-  @State importPreviewNames: string[] = [];
+  @State hasCourses: boolean = false;
+  @State courseCount: number = 0;
+  @State coursePreviewNames: string[] = [];
+  @State hasTasks: boolean = false;
+  @State taskCount: number = 0;
+  @State hasGrades: boolean = false;
+  @State gradeCount: number = 0;
+  @State gradePreviewLines: string[] = [];
+  @State configSummary: string = '';
   @State isImporting: boolean = false;
 
   private async doExport(): Promise<void> {
@@ -43,8 +62,10 @@ export struct DataTransferPage {
       const context: common.UIAbilityContext =
         this.getUIContext().getHostContext() as common.UIAbilityContext;
       const courses: CourseInfo[] = await AppContainer.courseRepo.listAll();
+      const tasks: CampusTaskItem[] = await AppContainer.taskRepo.listAll();
+      const grades: GradeRecord[] = await AppContainer.gradeRepo.listAll();
       const conf: SemesterConfig = await AppContainer.settingsRepo.load(Date.now());
-      const json: string = buildBackupJson(courses, conf);
+      const json: string = buildBackupJson(courses, tasks, grades, conf);
 
       const targetPath: string = `${context.filesDir}/${BACKUP_FILE_NAME}`;
       const file: fileIo.File = fileIo.openSync(targetPath,
@@ -58,6 +79,8 @@ export struct DataTransferPage {
 
       this.exportPath = targetPath;
       this.exportCourseCount = courses.length;
+      this.exportTaskCount = tasks.length;
+      this.exportGradeCount = grades.length;
       this.getUIContext().getPromptAction().showToast({ message: '已导出并复制到剪贴板' });
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '导出失败';
@@ -68,26 +91,85 @@ export struct DataTransferPage {
     }
   }
 
+  private resetParsedState(): void {
+    this.hasParsed = false;
+    this.hasCourses = false;
+    this.courseCount = 0;
+    this.coursePreviewNames = [];
+    this.hasTasks = false;
+    this.taskCount = 0;
+    this.hasGrades = false;
+    this.gradeCount = 0;
+    this.gradePreviewLines = [];
+    this.configSummary = '';
+  }
+
   /**
    * 解析文本并填充预览态；剪贴板与文件两个入口共用。
+   * 解析结果按 JSON 实际包含的字段决定要替换的部分。
    */
   private applyParsedText(text: string): void {
     this.importRawText = text;
     const parsed: BackupPayload | undefined = parseBackupJson(text, AppConstants.COURSE_COLORS[0]);
     if (parsed === undefined) {
-      this.hasParsed = false;
-      this.importCourseCount = 0;
-      this.importPreviewNames = [];
-      this.getUIContext().getPromptAction().showToast({ message: '不是有效的课表备份格式' });
+      this.resetParsedState();
+      this.getUIContext().getPromptAction().showToast({
+        message: '不是有效的备份格式：需包含 courses / tasks / grades 中至少一个字段'
+      });
       return;
     }
     this.hasParsed = true;
-    this.importCourseCount = parsed.courses.length;
-    const names: string[] = [];
-    for (let index: number = 0; index < parsed.courses.length && index < 5; index++) {
-      names.push(parsed.courses[index].courseName);
+
+    if (parsed.courses !== null) {
+      this.hasCourses = true;
+      this.courseCount = parsed.courses.length;
+      const names: string[] = [];
+      for (let index: number = 0; index < parsed.courses.length && index < 5; index++) {
+        names.push(parsed.courses[index].courseName);
+      }
+      this.coursePreviewNames = names;
+    } else {
+      this.hasCourses = false;
+      this.courseCount = 0;
+      this.coursePreviewNames = [];
     }
-    this.importPreviewNames = names;
+
+    if (parsed.tasks !== null) {
+      this.hasTasks = true;
+      this.taskCount = parsed.tasks.length;
+    } else {
+      this.hasTasks = false;
+      this.taskCount = 0;
+    }
+
+    if (parsed.grades !== null) {
+      this.hasGrades = true;
+      this.gradeCount = parsed.grades.length;
+      const lines: string[] = [];
+      for (let index: number = 0; index < parsed.grades.length && index < 5; index++) {
+        const grade: GradeRecord = parsed.grades[index];
+        const note: string = gradeAttemptNote(grade);
+        const noteText: string = note.length > 0 ? `（${note}）` : '';
+        lines.push(`${grade.courseName} ${gradeScoreDisplay(grade)}［${gradeLevelLabel(gradeLevelOf(grade))}］${noteText}`);
+      }
+      this.gradePreviewLines = lines;
+    } else {
+      this.hasGrades = false;
+      this.gradeCount = 0;
+      this.gradePreviewLines = [];
+    }
+
+    const configParts: string[] = [];
+    if (parsed.semesterName !== null) {
+      configParts.push(`学期：${parsed.semesterName}`);
+    }
+    if (parsed.startDateMs !== null) {
+      configParts.push(`开学 ${formatDateMs(parsed.startDateMs)}`);
+    }
+    if (parsed.totalWeeks !== null) {
+      configParts.push(`共 ${parsed.totalWeeks} 周`);
+    }
+    this.configSummary = configParts.join(' · ');
   }
 
   /**
@@ -151,13 +233,60 @@ export struct DataTransferPage {
     }
   }
 
+  // ---------- 预览文案 ----------
+
+  private summaryPartsText(): string {
+    const parts: string[] = [];
+    if (this.hasCourses) {
+      parts.push(`${this.courseCount} 门课程`);
+    }
+    if (this.hasTasks) {
+      parts.push(`${this.taskCount} 个事项`);
+    }
+    if (this.hasGrades) {
+      parts.push(`${this.gradeCount} 条成绩`);
+    }
+    return parts.join('、');
+  }
+
+  private importButtonLabel(): string {
+    if (this.hasCourses && this.hasGrades) {
+      return '确认导入课表与成绩';
+    }
+    if (this.hasCourses) {
+      return '确认导入课表';
+    }
+    if (this.hasGrades) {
+      return '确认导入成绩';
+    }
+    return '确认导入事项';
+  }
+
+  private buildConfirmMessage(): string {
+    let message: string = `将用备份中的 ${this.summaryPartsText()} 替换本机对应数据`;
+    if (this.hasCourses && this.configSummary.length > 0) {
+      message += '，并覆盖学期配置（学期名称、开学日、总周数）';
+    }
+    if (this.hasCourses && !this.hasTasks) {
+      message += '；本文件不含事项，现有事项保持不变';
+    }
+    if (this.hasGrades && !this.hasCourses) {
+      message += '；不影响课程、事项与学期配置';
+    }
+    if (this.hasTasks && !this.hasCourses && !this.hasGrades) {
+      message += '；不影响课程、成绩与学期配置';
+    }
+    message += '。此操作不可撤销。';
+    return message;
+  }
+
   private confirmImport(): void {
     if (!this.hasParsed) {
       return;
     }
     this.getUIContext().showAlertDialog({
       title: '确认导入',
-      message: `将用备份中的 ${this.importCourseCount} 门课程替换当前全部课程，且不可撤销。`,
+      message: this.buildConfirmMessage(),
       primaryButton: {
         value: '取消',
         action: (): void => {
@@ -185,28 +314,50 @@ export struct DataTransferPage {
         this.getUIContext().getPromptAction().showToast({ message: '备份内容已失效，请重新读取' });
         return;
       }
-      // 导入会整表替换课程，先清掉旧课表遗留的提醒，避免残留占满配额
-      await ReminderService.purgeBeforeImport();
-      await AppContainer.courseRepo.replaceAll(parsed.courses);
+      if (parsed.courses === null && parsed.tasks === null && parsed.grades === null) {
+        this.getUIContext().getPromptAction().showToast({ message: '备份中没有可导入的数据' });
+        return;
+      }
 
-      const nextConf: SemesterConfig = await AppContainer.settingsRepo.load(Date.now());
-      nextConf.semesterName = parsed.semesterName;
-      nextConf.startDateMs = parsed.startDateMs;
-      nextConf.totalWeeks = parsed.totalWeeks;
-      await AppContainer.settingsRepo.save(nextConf);
+      // 只有包含课表部分时才清理旧提醒
+      if (parsed.courses !== null) {
+        await ReminderService.purgeBeforeImport();
+        await AppContainer.courseRepo.replaceAll(parsed.courses);
+      }
+      if (parsed.tasks !== null) {
+        await AppContainer.taskRepo.replaceAll(parsed.tasks);
+      }
+      if (parsed.grades !== null) {
+        await AppContainer.gradeRepo.replaceAll(parsed.grades);
+      }
+
+      // 仅当导入内容包含课表时更新学期配置（纯成绩/纯事项 JSON 不改配置、不重排提醒）
+      if (parsed.courses !== null) {
+        const nextConf: SemesterConfig = await AppContainer.settingsRepo.load(Date.now());
+        if (parsed.semesterName !== null) {
+          nextConf.semesterName = parsed.semesterName;
+        }
+        if (parsed.startDateMs !== null) {
+          nextConf.startDateMs = parsed.startDateMs;
+        }
+        if (parsed.totalWeeks !== null) {
+          nextConf.totalWeeks = parsed.totalWeeks;
+        }
+        await AppContainer.settingsRepo.save(nextConf);
+      }
 
       AppContainer.notifyAfterPop();
-      ReminderService.rebuildFromStorage();
+      if (parsed.courses !== null) {
+        ReminderService.rebuildFromStorage();
+      }
       this.getUIContext().getPromptAction().showToast({
-        message: `已导入 ${parsed.courses.length} 门课程`
+        message: `已导入 ${this.summaryPartsText()}`
       });
-      this.hasParsed = false;
-      this.importPreviewNames = [];
-      this.importCourseCount = 0;
+      this.resetParsedState();
       this.navStack.pop();
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '导入失败';
-      this.getUIContext().getPromptAction().showToast({ message: `导入失败，已回滚：${message}` });
+      this.getUIContext().getPromptAction().showToast({ message: `导入失败：${message}` });
       AppLogger.error(`导入失败: ${message}`);
     } finally {
       this.isImporting = false;
@@ -216,18 +367,18 @@ export struct DataTransferPage {
   @Builder
   ExportSection() {
     Column({ space: AppTheme.SPACE_MD }) {
-      Text('导出课表')
+      Text('导出全部数据')
         .fontSize(AppTheme.FONT_BODY)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text_primary'))
         .width('100%')
-      Text('把当前课程与学期配置打包成 JSON，写入应用目录并复制到剪贴板，可粘贴保存到电脑做备份。')
+      Text('把课表、事项、成绩与学期配置打包成一份 JSON，写入应用目录并复制到剪贴板，可粘贴保存到电脑做备份。')
         .fontSize(AppTheme.FONT_CAPTION)
         .fontColor($r('app.color.text_secondary'))
         .lineHeight(18)
         .width('100%')
 
-      Button(this.isExporting ? '导出中…' : '导出并复制')
+      Button(this.isExporting ? '导出中…' : '导出并复制到剪贴板')
         .width('100%')
         .height(AppTheme.TOUCH_MIN)
         .fontSize(AppTheme.FONT_SMALL)
@@ -241,9 +392,10 @@ export struct DataTransferPage {
 
       if (this.exportPath.length > 0) {
         Column({ space: 4 }) {
-          Text(`已导出 ${this.exportCourseCount} 门课程`)
+          Text(`已导出 ${this.exportCourseCount} 门课程、${this.exportTaskCount} 个事项、${this.exportGradeCount} 条成绩`)
             .fontSize(AppTheme.FONT_CAPTION)
             .fontColor($r('app.color.success'))
+            .width('100%')
           Text(`文件：${this.exportPath}`)
             .fontSize(10)
             .fontColor($r('app.color.text_tertiary'))
@@ -266,12 +418,12 @@ export struct DataTransferPage {
   @Builder
   ImportSection() {
     Column({ space: AppTheme.SPACE_MD }) {
-      Text('导入课表')
+      Text('导入课表 / 成绩')
         .fontSize(AppTheme.FONT_BODY)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text_primary'))
         .width('100%')
-      Text('可直接登录教务系统自动抓取，也可选择 JSON 备份文件或读取剪贴板。导入会替换当前全部课程，确认前不会写入。')
+      Text('可直接登录教务系统自动抓取课表与各学期成绩，也可选择 JSON 备份文件或读取剪贴板。导入自动识别文件包含课表、事项或成绩，并按内容分别替换；确认前不会写入。')
         .fontSize(AppTheme.FONT_CAPTION)
         .fontColor($r('app.color.text_secondary'))
         .lineHeight(18)
@@ -313,21 +465,77 @@ export struct DataTransferPage {
 
       if (this.hasParsed) {
         Column({ space: 4 }) {
-          Text(`识别到 ${this.importCourseCount} 门课程`)
+          Text(`识别到 ${this.summaryPartsText()}`)
             .fontSize(AppTheme.FONT_SMALL)
+            .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.success'))
-          ForEach(this.importPreviewNames, (nameItem: string, nameIndex: number) => {
-            Text(`· ${nameItem}`)
+            .width('100%')
+          if (this.configSummary.length > 0) {
+            Text(this.configSummary)
               .fontSize(AppTheme.FONT_CAPTION)
               .fontColor($r('app.color.text_secondary'))
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
-          }, (nameItem: string, nameIndex: number): string => `pv_${nameIndex}`)
-          if (this.importCourseCount > this.importPreviewNames.length) {
-            Text(`…等共 ${this.importCourseCount} 门`)
+          }
+
+          if (this.hasCourses) {
+            if (this.courseCount === 0) {
+              Text('· 课表为空（导入后将清空当前课程）')
+                .fontSize(AppTheme.FONT_CAPTION)
+                .fontColor($r('app.color.text_secondary'))
+                .width('100%')
+            } else {
+              ForEach(this.coursePreviewNames, (nameItem: string, nameIndex: number) => {
+                Text(`· ${nameItem}`)
+                  .fontSize(AppTheme.FONT_CAPTION)
+                  .fontColor($r('app.color.text_secondary'))
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+              }, (nameItem: string, nameIndex: number): string => `pv_${nameIndex}_${nameItem}`)
+              if (this.courseCount > this.coursePreviewNames.length) {
+                Text(`…等共 ${this.courseCount} 门课程`)
+                  .fontSize(AppTheme.FONT_CAPTION)
+                  .fontColor($r('app.color.text_tertiary'))
+                  .width('100%')
+              }
+            }
+            if (!this.hasTasks) {
+              Text('事项：本文件不含事项字段，导入时保留本机事项')
+                .fontSize(10)
+                .fontColor($r('app.color.text_tertiary'))
+                .width('100%')
+            }
+          }
+
+          if (this.hasTasks) {
+            Text(`· ${this.taskCount} 个事项`)
               .fontSize(AppTheme.FONT_CAPTION)
-              .fontColor($r('app.color.text_tertiary'))
+              .fontColor($r('app.color.text_secondary'))
+              .width('100%')
+          }
+
+          if (this.hasGrades) {
+            if (this.gradeCount === 0) {
+              Text('· 成绩为空（导入后将清空当前成绩）')
+                .fontSize(AppTheme.FONT_CAPTION)
+                .fontColor($r('app.color.text_secondary'))
+                .width('100%')
+            } else {
+              ForEach(this.gradePreviewLines, (lineText: string, lineIndex: number) => {
+                Text(`· ${lineText}`)
+                  .fontSize(AppTheme.FONT_CAPTION)
+                  .fontColor($r('app.color.text_secondary'))
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+              }, (lineText: string, lineIndex: number): string => `gp_${lineIndex}_${lineText}`)
+              if (this.gradeCount > this.gradePreviewLines.length) {
+                Text(`…等共 ${this.gradeCount} 条成绩`)
+                  .fontSize(AppTheme.FONT_CAPTION)
+                  .fontColor($r('app.color.text_tertiary'))
+                  .width('100%')
+              }
+            }
           }
         }
         .width('100%')
@@ -336,7 +544,7 @@ export struct DataTransferPage {
         .borderRadius(AppTheme.RADIUS_SM)
         .alignItems(HorizontalAlign.Start)
 
-        Button(this.isImporting ? '导入中…' : '确认导入')
+        Button(this.isImporting ? '导入中…' : this.importButtonLabel())
           .width('100%')
           .height(AppTheme.TOUCH_MIN)
           .fontSize(AppTheme.FONT_SMALL)
@@ -363,9 +571,10 @@ export struct DataTransferPage {
           this.ExportSection()
           this.ImportSection()
 
-          Text('说明：本应用不解析 xlsx 文件，备份格式为 JSON，字段与导出结构一一对应。')
+          Text('说明：导出的 JSON 是一份完整备份，包含 courses（课表）、tasks（事项）、grades（成绩）以及学期配置。导入时自动识别文件内容：只有课表 → 只导入课表与配置；只有成绩 → 只导入成绩；两者都有 → 全部导入；文件缺少的部分保持本机数据不变；兼容旧版课表备份与单独成绩 JSON。本应用不解析 xlsx，PDF 课表需先在电脑端转成 JSON 再导入。')
             .fontSize(AppTheme.FONT_CAPTION)
             .fontColor($r('app.color.text_tertiary'))
+            .lineHeight(17)
             .width('100%')
             .padding({ top: AppTheme.SPACE_SM })
         }

@@ -2,6 +2,7 @@ import { CourseInfo, CourseWeekType } from './CourseInfo';
 import { SemesterConfig, mondayStartOfWeek } from './SemesterConfig';
 
 const MS_PER_DAY: number = 24 * 60 * 60 * 1000;
+const MAX_WEEK: number = 30;
 
 /** 取当天 00:00 的时间戳 */
 export function startOfDayMs(ms: number): number {
@@ -34,6 +35,12 @@ export function formatMonthDay(ms: number): string {
   return `${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}`;
 }
 
+/** 时间戳 → HH:mm */
+export function formatClockMs(ms: number): string {
+  const date: Date = new Date(ms);
+  return `${padTwo(date.getHours())}:${padTwo(date.getMinutes())}`;
+}
+
 /** 整日差（b - a），按自然日计算 */
 export function dayGap(aMs: number, bMs: number): number {
   const a: number = startOfDayMs(aMs);
@@ -51,12 +58,20 @@ export function semesterFirstMondayMs(config: SemesterConfig): number {
 }
 
 /**
+ * 不夹紧的原始教学周：< 1 表示尚未开学，> totalWeeks 表示本学期已结束。
+ * 提醒排程用它判断学期是否已结束，避免结课后按最后一周的课表无限重复提醒。
+ */
+export function rawTeachingWeek(config: SemesterConfig, nowMs: number): number {
+  const gapDays: number = dayGap(semesterFirstMondayMs(config), nowMs);
+  return Math.floor(gapDays / 7) + 1;
+}
+
+/**
  * 由开学日期推算给定时刻处于第几教学周。
- * 结果夹紧到 [1, totalWeeks]：未开学返回 1，超出学期返回总周数。
+ * 结果夹紧到 [1, totalWeeks]：未开学返回 1，超出学期返回总周数（界面展示用）。
  */
 export function resolveTeachingWeek(config: SemesterConfig, nowMs: number): number {
-  const gapDays: number = dayGap(semesterFirstMondayMs(config), nowMs);
-  const rawWeek: number = Math.floor(gapDays / 7) + 1;
+  const rawWeek: number = rawTeachingWeek(config, nowMs);
   if (rawWeek < 1) {
     return 1;
   }
@@ -89,27 +104,109 @@ export function matchWeekType(weekType: CourseWeekType, week: number): boolean {
 }
 
 /**
- * 把课程展开成实际的上课周次数组。
- * 有 weekSetText（离散周次）时按其解析，否则按 startWeek~endWeek 连续展开。
+ * 解析周次文本，支持 "1-5,7-18"、"1,2,3"、"1-5周,7-18周"、"10-16周(双)" 等写法。
+ * 返回升序去重后的周次数组；无法解析的片段跳过，全空时返回空数组。
+ * 注：单双周由 course.weekType 单独表达，这里只做数字展开。
  */
-export function expandCourseWeeks(course: CourseInfo): number[] {
-  const weeks: number[] = [];
-  if (course.weekSetText.length > 0) {
-    const parts: string[] = course.weekSetText.split(',');
-    for (let index: number = 0; index < parts.length; index++) {
-      const parsed: number = Number.parseInt(parts[index].trim(), 10);
-      if (!Number.isNaN(parsed) && parsed > 0) {
-        weeks.push(parsed);
+export function parseWeekSetText(text: string): number[] {
+  if (text.trim().length === 0) {
+    return [];
+  }
+  const cleaned: string = text.trim()
+    .split('，').join(',')
+    .split('（').join('').split('）').join('')
+    .split('(').join('').split(')').join('')
+    .split('双周').join('').split('单周').join('')
+    .split('周').join('').split('单').join('').split('双').join('')
+    .trim();
+  if (cleaned.length === 0) {
+    return [];
+  }
+  const collected: number[] = [];
+  const segments: string[] = cleaned.split(',');
+  for (let index: number = 0; index < segments.length; index++) {
+    const segment: string = segments[index].trim();
+    if (segment.length === 0) {
+      continue;
+    }
+    if (segment.indexOf('-') >= 0) {
+      const pair: string[] = segment.split('-');
+      if (pair.length < 2) {
+        continue;
+      }
+      const startValue: number = Number.parseInt(pair[0].trim(), 10);
+      const endValue: number = Number.parseInt(pair[1].trim(), 10);
+      if (Number.isNaN(startValue) || Number.isNaN(endValue) || endValue < startValue) {
+        continue;
+      }
+      const upper: number = endValue > MAX_WEEK ? MAX_WEEK : endValue;
+      for (let week: number = startValue < 1 ? 1 : startValue; week <= upper; week++) {
+        collected.push(week);
+      }
+    } else {
+      const single: number = Number.parseInt(segment, 10);
+      if (!Number.isNaN(single) && single >= 1 && single <= MAX_WEEK) {
+        collected.push(single);
       }
     }
-    return weeks;
   }
+  collected.sort((left: number, right: number): number => left - right);
+  const unique: number[] = [];
+  for (let index: number = 0; index < collected.length; index++) {
+    if (unique.length === 0 || unique[unique.length - 1] !== collected[index]) {
+      unique.push(collected[index]);
+    }
+  }
+  return unique;
+}
+
+/**
+ * 把课程展开成实际的上课周次数组。
+ * 有 weekSetText（离散/区间写法）时按其解析，否则按 startWeek~endWeek 连续展开。
+ */
+export function expandCourseWeeks(course: CourseInfo): number[] {
+  if (course.weekSetText.length > 0) {
+    const parsed: number[] = parseWeekSetText(course.weekSetText);
+    if (parsed.length > 0) {
+      return parsed;
+    }
+  }
+  const weeks: number[] = [];
   const start: number = course.startWeek < 1 ? 1 : course.startWeek;
   const end: number = course.endWeek < start ? start : course.endWeek;
   for (let week: number = start; week <= end; week++) {
     weeks.push(week);
   }
   return weeks;
+}
+
+/** 把周次列表压成 "1-5,7-18" 形式 */
+export function compressWeeks(weeks: number[]): string {
+  if (weeks.length === 0) {
+    return '';
+  }
+  const sorted: number[] = weeks.slice().sort((left: number, right: number): number => left - right);
+  const unique: number[] = [];
+  for (let index: number = 0; index < sorted.length; index++) {
+    if (unique.length === 0 || unique[unique.length - 1] !== sorted[index]) {
+      unique.push(sorted[index]);
+    }
+  }
+  const parts: string[] = [];
+  let rangeStart: number = unique[0];
+  let rangeEnd: number = unique[0];
+  for (let index: number = 1; index < unique.length; index++) {
+    const current: number = unique[index];
+    if (current === rangeEnd + 1) {
+      rangeEnd = current;
+      continue;
+    }
+    parts.push(rangeStart === rangeEnd ? `${rangeStart}` : `${rangeStart}-${rangeEnd}`);
+    rangeStart = current;
+    rangeEnd = current;
+  }
+  parts.push(rangeStart === rangeEnd ? `${rangeStart}` : `${rangeStart}-${rangeEnd}`);
+  return parts.join(',');
 }
 
 /** 课程在指定教学周是否上课 */
@@ -136,14 +233,17 @@ function isWeekTypeCompatible(a: CourseWeekType, b: CourseWeekType): boolean {
   return a === b;
 }
 
-/** 两门课周次集合是否存在交集（含单双周判定） */
-function isWeekRangeOverlapped(a: CourseInfo, b: CourseInfo): boolean {
+/** 两门课周次集合在 [fromWeek, +∞) 是否存在交集（含单双周判定） */
+function isWeekRangeOverlapped(a: CourseInfo, b: CourseInfo, fromWeek: number): boolean {
   if (!isWeekTypeCompatible(a.weekType, b.weekType)) {
     return false;
   }
   const aWeeks: number[] = expandCourseWeeks(a);
   const bWeeks: number[] = expandCourseWeeks(b);
   for (let i: number = 0; i < aWeeks.length; i++) {
+    if (aWeeks[i] < fromWeek) {
+      continue;
+    }
     for (let j: number = 0; j < bWeeks.length; j++) {
       if (aWeeks[i] === bWeeks[j]) {
         return true;
@@ -154,10 +254,12 @@ function isWeekRangeOverlapped(a: CourseInfo, b: CourseInfo): boolean {
 }
 
 /**
- * 时间冲突检测：同一天 + 节次区间重叠 + 周次区间重叠。
- * 用于保存课程前的校验，返回冲突对象便于界面提示。
+ * 时间冲突检测：同一天 + 节次区间重叠 + 周次集合在 [fromWeek, +∞) 有交集。
+ * fromWeek 传当前教学周：学期中后期新增/编辑课程时，已结课的旧周次不再造成误报。
  */
-export function findConflictCourse(candidate: CourseInfo, existing: CourseInfo[]): CourseInfo | undefined {
+export function findConflictCourse(candidate: CourseInfo, existing: CourseInfo[],
+  fromWeek: number = 1): CourseInfo | undefined {
+  const minWeek: number = fromWeek < 1 ? 1 : fromWeek;
   for (let index: number = 0; index < existing.length; index++) {
     const other: CourseInfo = existing[index];
     if (other.courseId === candidate.courseId) {
@@ -171,7 +273,7 @@ export function findConflictCourse(candidate: CourseInfo, existing: CourseInfo[]
     if (!periodOverlap) {
       continue;
     }
-    if (isWeekRangeOverlapped(candidate, other)) {
+    if (isWeekRangeOverlapped(candidate, other, minWeek)) {
       return other;
     }
   }

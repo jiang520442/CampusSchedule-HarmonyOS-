@@ -137,6 +137,11 @@ export struct WeekSchedulePage {
     this.navStack.pushPath({ name: RouteNames.TASK_CENTER, param: param });
   }
 
+  private openGrades(): void {
+    const param: EmptyRouteParam = { from: 'week' };
+    this.navStack.pushPath({ name: RouteNames.GRADES, param: param });
+  }
+
   private openSettings(): void {
     const param: EmptyRouteParam = { from: 'week' };
     this.navStack.pushPath({ name: RouteNames.SETTINGS, param: param });
@@ -361,6 +366,18 @@ export struct WeekSchedulePage {
       .justifyContent(FlexAlign.Center)
       .onClick((): void => {
         this.openTaskCenter();
+      })
+
+      Column({ space: 2 }) {
+        Text('成绩')
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontColor($r('app.color.text_secondary'))
+      }
+      .layoutWeight(1)
+      .height(AppTheme.TOUCH_MIN)
+      .justifyContent(FlexAlign.Center)
+      .onClick((): void => {
+        this.openGrades();
       })
 
       Column({ space: 2 }) {

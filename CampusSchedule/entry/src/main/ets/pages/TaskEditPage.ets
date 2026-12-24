@@ -22,6 +22,7 @@ export struct TaskEditPage {
   @State isNewTask: boolean = true;
   @State isLoading: boolean = true;
   @State isSaving: boolean = false;
+  @State isRemovingTask: boolean = false;
 
   @State titleText: string = '';
   @State selectedKind: number = CampusTaskKind.HOMEWORK;
@@ -160,6 +161,47 @@ export struct TaskEditPage {
       AppLogger.error(`保存事项失败: ${message}`);
     } finally {
       this.isSaving = false;
+    }
+  }
+
+  private confirmDelete(): void {
+    if (this.isRemovingTask) {
+      return;
+    }
+    this.getUIContext().showAlertDialog({
+      title: '删除事项',
+      message: `确定删除「${this.titleText}」吗？删除后不可恢复。`,
+      primaryButton: {
+        value: '取消',
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '删除',
+        fontColor: $r('app.color.danger'),
+        action: (): void => {
+          this.performDelete();
+        }
+      }
+    });
+  }
+
+  private async performDelete(): Promise<void> {
+    if (this.isRemovingTask || this.isNewTask) {
+      return;
+    }
+    this.isRemovingTask = true;
+    try {
+      await AppContainer.taskRepo.remove(this.editTaskId);
+      AppContainer.notifyScheduleChanged();
+      this.getUIContext().getPromptAction().showToast({ message: '事项已删除' });
+      this.navStack.pop();
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : '删除失败';
+      this.getUIContext().getPromptAction().showToast({ message: `删除失败：${message}` });
+      AppLogger.error(`删除事项失败: ${message}`);
+    } finally {
+      this.isRemovingTask = false;
     }
   }
 
@@ -377,6 +419,20 @@ export struct TaskEditPage {
               this.TitleSection()
               this.DeadlineSection()
               this.RelatedSection()
+              if (!this.isNewTask) {
+                Button(this.isRemovingTask ? '删除中…' : '删除事项')
+                  .width('100%')
+                  .height(AppTheme.TOUCH_MIN)
+                  .fontSize(AppTheme.FONT_SMALL)
+                  .fontColor($r('app.color.danger'))
+                  .backgroundColor($r('app.color.bg_card'))
+                  .borderRadius(AppTheme.RADIUS_MD)
+                  .border({ width: 1, color: $r('app.color.danger') })
+                  .enabled(!this.isRemovingTask)
+                  .onClick((): void => {
+                    this.confirmDelete();
+                  })
+              }
             }
             .width('100%')
             .padding(AppTheme.SPACE_LG)

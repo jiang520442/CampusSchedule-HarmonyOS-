@@ -16,4 +16,7 @@ export interface TaskRepository {
   remove(taskId: string): Promise<void>;
 
   clearAll(): Promise<void>;
+
+  /** 整表替换（备份导入场景），内部走事务，任一失败整体回滚 */
+  replaceAll(tasks: CampusTaskItem[]): Promise<void>;
 }

@@ -1,9 +1,11 @@
 import { common } from '@kit.AbilityKit';
 import { CourseRepository } from '../repository/CourseRepository';
 import { TaskRepository } from '../repository/TaskRepository';
+import { GradeRepository } from '../repository/GradeRepository';
 import { SettingsRepository } from '../repository/SettingsRepository';
 import { RdbCourseRepository } from '../repository/RdbCourseRepository';
 import { RdbTaskRepository } from '../repository/RdbTaskRepository';
+import { RdbGradeRepository } from '../repository/RdbGradeRepository';
 import { AppLogger } from './AppLogger';
 import { AppConstants } from './AppConstants';
 
@@ -16,6 +18,7 @@ import { AppConstants } from './AppConstants';
 export class AppContainer {
   static courseRepo: CourseRepository = new RdbCourseRepository();
   static taskRepo: TaskRepository = new RdbTaskRepository();
+  static gradeRepo: GradeRepository = new RdbGradeRepository();
   static settingsRepo: SettingsRepository = new SettingsRepository();
 
   private static ready: boolean = false;
@@ -28,6 +31,7 @@ export class AppContainer {
     try {
       await AppContainer.courseRepo.init(context);
       await AppContainer.taskRepo.init(context);
+      await AppContainer.gradeRepo.init(context);
       await AppContainer.settingsRepo.init(context);
       AppContainer.ready = true;
       AppLogger.info('AppContainer 初始化完成');

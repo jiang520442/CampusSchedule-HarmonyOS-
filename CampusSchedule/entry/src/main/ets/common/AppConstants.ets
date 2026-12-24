@@ -19,6 +19,7 @@ export class AppConstants {
   static readonly DB_VERSION: number = 1;
   static readonly TABLE_COURSE: string = 'course';
   static readonly TABLE_TASK: string = 'campus_task';
+  static readonly TABLE_GRADE: string = 'grade';
 
   // ---------- Preferences ----------
   static readonly PREF_NAME: string = 'campus_settings';

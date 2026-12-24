@@ -11,6 +11,7 @@ export class RouteNames {
   static readonly SETTINGS: string = 'Settings';
   static readonly DATA_TRANSFER: string = 'DataTransfer';
   static readonly ZF_IMPORT: string = 'ZfImport';
+  static readonly GRADES: string = 'Grades';
   static readonly ABOUT: string = 'About';
 }
 

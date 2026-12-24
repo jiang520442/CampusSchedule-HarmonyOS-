@@ -3,7 +3,10 @@ import { AppConstants } from '../common/AppConstants';
 import { AppTheme } from '../common/AppTheme';
 import { RouteNames, EmptyRouteParam } from '../common/RouteNames';
 import { SemesterConfig, createDefaultSemester } from '../domain/SemesterConfig';
-import { resolveTeachingWeek, formatDateMs, formatMonthDay, isBeforeSemesterStart, semesterFirstMondayMs } from '../domain/ScheduleRules';
+import { resolveTeachingWeek, formatDateMs, formatMonthDay, formatClockMs, isBeforeSemesterStart, semesterFirstMondayMs } from '../domain/ScheduleRules';
+import { dayLabel } from '../domain/CourseFormatter';
+import { CourseInfo } from '../domain/CourseInfo';
+import { ReminderOccurrence } from '../domain/ReminderPlanner';
 import { StepperControl } from '../components/StepperControl';
 import { CampusLoadingView } from '../components/StateViews';
 import { ReminderService } from '../common/ReminderService';
@@ -33,6 +36,36 @@ export struct SettingsPage {
   @State startDayLabelText: string = '';
   /** 第 1 周的自然周范围 */
   @State firstWeekRangeText: string = '';
+  /** 下一条课前提醒预览（与提醒排程共用同一套判定） */
+  @State nextReminderText: string = '';
+  @State nextReminderHint: string = '';
+  @State hasNextReminder: boolean = false;
+  /** 是否保留教务账号密码（与导入页复选框同步） */
+  @State rememberZfAccount: boolean = false;
+
+  private applyNextReminder(courses: CourseInfo[], conf: SemesterConfig): void {
+    if (!conf.remindEnabled) {
+      this.hasNextReminder = false;
+      this.nextReminderText = '';
+      this.nextReminderHint = '课前提醒已关闭（保存后生效）';
+      return;
+    }
+    const nowMs: number = Date.now();
+    const next: ReminderOccurrence | undefined = ReminderService.findNextReminder(courses, conf, nowMs);
+    if (next === undefined) {
+      this.hasNextReminder = false;
+      this.nextReminderText = '';
+      this.nextReminderHint = '本周没有可提醒的课程，或学期已结束';
+      return;
+    }
+    const remindDate: Date = new Date(next.remindAtMs);
+    const jsDay: number = remindDate.getDay();
+    const dayOfWeek: number = jsDay === 0 ? 7 : jsDay;
+    this.hasNextReminder = true;
+    this.nextReminderText =
+      `${formatMonthDay(next.remindAtMs)} ${dayLabel(dayOfWeek)} ${formatClockMs(next.remindAtMs)} · ${next.course.courseName}`;
+    this.nextReminderHint = `${formatClockMs(next.classStartMs)} 上课`;
+  }
 
   private async loadConfig(): Promise<void> {
     this.isLoading = true;
@@ -45,7 +78,10 @@ export struct SettingsPage {
       this.remindEnabled = conf.remindEnabled;
       this.remindAheadMinutes = conf.remindAheadMinutes;
       this.showWeekend = conf.showWeekend;
+      this.rememberZfAccount = AppContainer.settingsRepo.loadRememberAccountSync();
       this.refreshPreview();
+      const courses: CourseInfo[] = await AppContainer.courseRepo.listAll();
+      this.applyNextReminder(courses, conf);
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '读取配置失败';
       this.getUIContext().getPromptAction().showToast({ message: `读取配置失败：${message}` });
@@ -117,7 +153,7 @@ export struct SettingsPage {
   private confirmClearData(): void {
     this.getUIContext().showAlertDialog({
       title: '清空全部数据',
-      message: '将删除所有课程与作业考试记录，且不可恢复。确定继续吗？',
+      message: '将删除所有课程、成绩与作业考试记录，并取消已排的课前提醒，且不可恢复。学期设置会保留。确定继续吗？',
       primaryButton: {
         value: '取消',
         action: (): void => {
@@ -137,8 +173,14 @@ export struct SettingsPage {
     try {
       await AppContainer.courseRepo.clearAll();
       await AppContainer.taskRepo.clearAll();
+      await AppContainer.gradeRepo.clearAll();
+      // 清空课程后重建提醒：cancelAll 会取消旧提醒，没有课程则不再发布新提醒
+      await ReminderService.rebuildFromStorage();
       AppContainer.notifyScheduleChanged();
-      this.getUIContext().getPromptAction().showToast({ message: '数据已清空' });
+      this.hasNextReminder = false;
+      this.nextReminderText = '';
+      this.nextReminderHint = '已清空课程并取消提醒';
+      this.getUIContext().getPromptAction().showToast({ message: '数据已清空，提醒已取消' });
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '清空失败';
       this.getUIContext().getPromptAction().showToast({ message: `清空失败：${message}` });
@@ -306,6 +348,66 @@ export struct SettingsPage {
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
+
+      Divider().color($r('app.color.divider'))
+
+      Row() {
+        Column({ space: 2 }) {
+          Text('记住教务账号密码')
+            .fontSize(AppTheme.FONT_BODY)
+            .fontColor($r('app.color.text_primary'))
+          Text('默认不记住：进入导入页会清除登录态与缓存；勾选后保留 Cookie 便于下次免登录')
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor($r('app.color.text_tertiary'))
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Toggle({ type: ToggleType.Switch, isOn: this.rememberZfAccount })
+          .selectedColor($r('app.color.brand_primary'))
+          .onChange((isOn: boolean): void => {
+            this.rememberZfAccount = isOn;
+            AppContainer.settingsRepo.saveRememberAccount(isOn);
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      if (this.remindEnabled) {
+        Column({ space: 2 }) {
+          if (this.hasNextReminder) {
+            Text('下一条提醒')
+              .fontSize(AppTheme.FONT_CAPTION)
+              .fontColor($r('app.color.text_tertiary'))
+              .width('100%')
+            Text(this.nextReminderText)
+              .fontSize(AppTheme.FONT_SMALL)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.brand_primary'))
+              .width('100%')
+            Text(this.nextReminderHint)
+              .fontSize(AppTheme.FONT_CAPTION)
+              .fontColor($r('app.color.text_secondary'))
+              .width('100%')
+          } else {
+            Text('暂无待提醒课程')
+              .fontSize(AppTheme.FONT_SMALL)
+              .fontColor($r('app.color.text_secondary'))
+              .width('100%')
+            Text(this.nextReminderHint)
+              .fontSize(AppTheme.FONT_CAPTION)
+              .fontColor($r('app.color.text_tertiary'))
+              .width('100%')
+          }
+        }
+        .width('100%')
+        .padding(AppTheme.SPACE_SM)
+        .backgroundColor(this.hasNextReminder
+          ? $r('app.color.brand_soft')
+          : $r('app.color.bg_subtle'))
+        .borderRadius(AppTheme.RADIUS_SM)
+        .alignItems(HorizontalAlign.Start)
+      }
     }
     .width('100%')
     .padding(AppTheme.SPACE_LG)
