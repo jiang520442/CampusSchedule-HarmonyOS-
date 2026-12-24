@@ -4,6 +4,7 @@ import { RouteNames, TaskEditParam } from '../common/RouteNames';
 import { CampusTaskItem, CampusTaskKind, cloneTask } from '../domain/CampusTaskItem';
 import { taskKindLabel, countdownLabel, formatDeadline, isUrgent } from '../domain/TaskFormatter';
 import { CampusLoadingView, CampusEmptyView } from '../components/StateViews';
+import { HmButton, HmSegmentBar } from '../components/HmNative';
 import { AppLogger } from '../common/AppLogger';
 
 /**
@@ -12,6 +13,7 @@ import { AppLogger } from '../common/AppLogger';
  */
 @Component
 export struct TaskCenterPage {
+  @State pressedTaskKey: string = ''
   navStack: NavPathStack = new NavPathStack();
 
   @State allTasks: CampusTaskItem[] = [];
@@ -97,54 +99,44 @@ export struct TaskCenterPage {
 
   @Builder
   FilterBar() {
-    Row({ space: AppTheme.SPACE_SM }) {
-      ForEach(['全部', '作业', '考试'], (filterText: string, filterIndex: number) => {
-        Text(filterText)
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor(this.filterKind === filterIndex - 1
-            ? Color.White
-            : $r('app.color.text_secondary'))
-          .padding({ left: 16, right: 16, top: 7, bottom: 7 })
-          .backgroundColor(this.filterKind === filterIndex - 1
-            ? $r('app.color.brand_primary')
-            : $r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_PILL)
-          .onClick((): void => {
-            this.applyFilter(filterIndex - 1);
-          })
-      }, (filterText: string, filterIndex: number): string => `f_${filterIndex}`)
-
-      Blank()
+    Column() {
+      HmSegmentBar({
+        segmentLabels: ['全部', '作业', '考试'],
+        selectedIndex: this.filterKind + 1,
+        segmentHeight: 34,
+        onSelectIndex: (index: number): void => {
+          this.applyFilter(index - 1);
+        }
+      })
     }
     .width('100%')
-    .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, top: AppTheme.SPACE_SM })
+    .padding({
+      left: AppTheme.PAGE_HORIZONTAL,
+      right: AppTheme.PAGE_HORIZONTAL,
+      top: AppTheme.SPACE_MD,
+      bottom: AppTheme.SPACE_SM
+    })
+    .backgroundColor($r('app.color.bg_page'))
   }
 
   @Builder
   TaskCard(item: CampusTaskItem) {
     Row({ space: AppTheme.SPACE_MD }) {
-      Column()
-        .width(4)
-        .height(38)
-        .backgroundColor(item.taskKind === CampusTaskKind.EXAM
-          ? $r('app.color.warning')
-          : $r('app.color.brand_primary'))
-        .borderRadius(2)
-
-      Column({ space: 3 }) {
+      Column({ space: 7 }) {
         Row({ space: 6 }) {
           Text(taskKindLabel(item.taskKind))
-            .fontSize(9)
-            .fontColor(item.taskKind === CampusTaskKind.EXAM
-              ? $r('app.color.warning')
-              : $r('app.color.brand_primary'))
-            .backgroundColor($r('app.color.bg_subtle'))
-            .borderRadius(4)
-            .padding({ left: 5, right: 5, top: 1, bottom: 1 })
-          Text(item.taskTitle)
-            .fontSize(AppTheme.FONT_BODY)
+            .fontSize(11)
             .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary'))
+            .fontColor(item.taskKind === CampusTaskKind.EXAM
+              ? $r('app.color.warning') : $r('app.color.brand_primary'))
+            .backgroundColor(item.taskKind === CampusTaskKind.EXAM
+              ? $r('app.color.warning_soft') : $r('app.color.brand_soft'))
+            .borderRadius(6)
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          Text(item.taskTitle)
+            .fontSize(AppTheme.FONT_LIST_TITLE)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(item.isDone ? $r('app.color.text_tertiary') : $r('app.color.text_primary'))
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
@@ -152,14 +144,14 @@ export struct TaskCenterPage {
         .width('100%')
         .alignItems(VerticalAlign.Center)
 
-        Row({ space: AppTheme.SPACE_SM }) {
+        Row({ space: 6 }) {
           Text(formatDeadline(item.dueAtMs))
             .fontSize(AppTheme.FONT_CAPTION)
             .fontColor($r('app.color.text_tertiary'))
           if (item.relatedCourseName.length > 0) {
-            Text(item.relatedCourseName)
+            Text(`· ${item.relatedCourseName}`)
               .fontSize(AppTheme.FONT_CAPTION)
-              .fontColor($r('app.color.text_tertiary'))
+              .fontColor($r('app.color.text_secondary'))
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
@@ -169,9 +161,10 @@ export struct TaskCenterPage {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
 
-      Column({ space: 6 }) {
+      Column({ space: 8 }) {
         Text(countdownLabel(item, this.nowMs))
           .fontSize(AppTheme.FONT_CAPTION)
+          .fontWeight(isUrgent(item, this.nowMs) && !item.isDone ? FontWeight.Medium : FontWeight.Normal)
           .fontColor(item.isDone
             ? $r('app.color.text_tertiary')
             : (isUrgent(item, this.nowMs) ? $r('app.color.danger') : $r('app.color.text_secondary')))
@@ -188,11 +181,21 @@ export struct TaskCenterPage {
       .alignItems(HorizontalAlign.End)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_MD)
+    .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_MD, top: 14, bottom: 14 })
     .backgroundColor($r('app.color.bg_card'))
-    .borderRadius(AppTheme.RADIUS_MD)
+    .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
+    .clip(true)
     .alignItems(VerticalAlign.Center)
-    .opacity(item.isDone ? 0.55 : 1)
+    .clickEffect({ level: ClickEffectLevel.MIDDLE, scale: AppTheme.PRESS_SCALE_CARD })
+    .backgroundColor(this.pressedTaskKey === (`task_${item.taskId}`) ? ($r('app.color.bg_subtle')) : ($r('app.color.bg_card')))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.pressedTaskKey = `task_${item.taskId}`
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.pressedTaskKey = ''
+      }
+    })
     .onClick((): void => {
       this.openEdit(item.taskId);
     })
@@ -201,10 +204,11 @@ export struct TaskCenterPage {
   @Builder
   SectionTitle(titleText: string) {
     Text(titleText)
-      .fontSize(AppTheme.FONT_CAPTION)
-      .fontColor($r('app.color.text_tertiary'))
+      .fontSize(AppTheme.FONT_SMALL)
+      .fontWeight(FontWeight.Medium)
+      .fontColor($r('app.color.text_secondary'))
       .width('100%')
-      .padding({ top: AppTheme.SPACE_SM, bottom: 2 })
+      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_XS })
   }
 
   build() {
@@ -223,7 +227,7 @@ export struct TaskCenterPage {
             CampusEmptyView({
               emptyTitle: '暂无作业与考试',
               emptyHint: '添加后可以在这里看到倒计时，避免错过截止时间',
-              emptyActionText: '添加事项',
+              emptyActionText: '',
               onEmptyAction: (): void => {
                 this.openCreate();
               }
@@ -241,7 +245,8 @@ export struct TaskCenterPage {
                 ListItem() {
                   this.TaskCard(item)
                 }
-              }, (item: CampusTaskItem): string => `pd_${item.taskId}`)
+              }, (item: CampusTaskItem): string =>
+                `pd_${item.taskId}_${item.isDone}_${this.nowMs}`)
             }
 
             if (this.doneList.length > 0) {
@@ -252,34 +257,45 @@ export struct TaskCenterPage {
                 ListItem() {
                   this.TaskCard(item)
                 }
-              }, (item: CampusTaskItem): string => `dn_${item.taskId}`)
+              }, (item: CampusTaskItem): string =>
+                `dn_${item.taskId}_${item.isDone}_${this.nowMs}`)
             }
           }
           .layoutWeight(1)
           .width('100%')
-          .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
+          .padding({
+            left: AppTheme.PAGE_HORIZONTAL,
+            right: AppTheme.PAGE_HORIZONTAL,
+            bottom: AppTheme.SPACE_LG
+          })
           .scrollBar(BarState.Off)
         }
 
         Row() {
-          Button('＋ 添加事项')
-            .width('100%')
-            .height(AppTheme.TOUCH_MIN)
-            .fontSize(AppTheme.FONT_BODY)
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.brand_primary'))
-            .borderRadius(AppTheme.RADIUS_MD)
-            .onClick((): void => {
+          HmButton({
+            labelText: '添加事项',
+            leadingIcon: 'plus',
+            btnVariant: 'primary',
+            btnHeightValue: AppTheme.PRIMARY_BUTTON_HEIGHT,
+            onAction: (): void => {
               this.openCreate();
-            })
+            }
+          })
         }
         .width('100%')
-        .padding(AppTheme.SPACE_LG)
+        .padding({
+          left: AppTheme.PAGE_HORIZONTAL,
+          right: AppTheme.PAGE_HORIZONTAL,
+          top: AppTheme.SPACE_MD,
+          bottom: AppTheme.SPACE_LG
+        })
+        .backgroundColor($r('app.color.bg_card'))
+        .border({ width: { top: 1 }, color: $r('app.color.divider') })
       }
       .width('100%')
       .height('100%')
     }
-    .title('作业与考试')
+    .title('作业与考试', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
   }
 }

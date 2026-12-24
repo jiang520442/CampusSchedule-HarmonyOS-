@@ -21,6 +21,7 @@ import {
 import { AppLogger } from '../common/AppLogger';
 import { ReminderService } from '../common/ReminderService';
 import { EmptyRouteParam, RouteNames } from '../common/RouteNames';
+import { HmButton, HmIcon } from '../components/HmNative';
 
 const BACKUP_FILE_NAME: string = 'schedule-backup.json';
 
@@ -367,51 +368,84 @@ export struct DataTransferPage {
   @Builder
   ExportSection() {
     Column({ space: AppTheme.SPACE_MD }) {
-      Text('导出全部数据')
-        .fontSize(AppTheme.FONT_BODY)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.text_primary'))
-        .width('100%')
-      Text('把课表、事项、成绩与学期配置打包成一份 JSON，写入应用目录并复制到剪贴板，可粘贴保存到电脑做备份。')
-        .fontSize(AppTheme.FONT_CAPTION)
-        .fontColor($r('app.color.text_secondary'))
-        .lineHeight(18)
-        .width('100%')
+      Row({ space: AppTheme.SPACE_MD }) {
+        Column() {
+          HmIcon({
+            iconKind: 'calendar',
+            iconSizeValue: 22,
+            iconColorValue: $r('app.color.brand_primary')
+          })
+        }
+        .width(42)
+        .height(42)
+        .borderRadius(12)
+        .backgroundColor($r('app.color.brand_soft'))
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
 
-      Button(this.isExporting ? '导出中…' : '导出并复制到剪贴板')
-        .width('100%')
-        .height(AppTheme.TOUCH_MIN)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor(Color.White)
-        .backgroundColor($r('app.color.brand_primary'))
-        .borderRadius(AppTheme.RADIUS_MD)
-        .enabled(!this.isExporting)
-        .onClick((): void => {
-          this.doExport();
-        })
-
-      if (this.exportPath.length > 0) {
         Column({ space: 4 }) {
-          Text(`已导出 ${this.exportCourseCount} 门课程、${this.exportTaskCount} 个事项、${this.exportGradeCount} 条成绩`)
-            .fontSize(AppTheme.FONT_CAPTION)
-            .fontColor($r('app.color.success'))
+          Text('导出全部数据')
+            .fontSize(AppTheme.FONT_LIST_TITLE)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
             .width('100%')
-          Text(`文件：${this.exportPath}`)
-            .fontSize(10)
-            .fontColor($r('app.color.text_tertiary'))
+          Text('把课表、事项、成绩与学期配置打包成一份 JSON，写入应用目录并复制到剪贴板，可粘贴保存到电脑做备份。')
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor($r('app.color.text_secondary'))
+            .lineHeight(18)
             .width('100%')
         }
-        .width('100%')
-        .padding(AppTheme.SPACE_SM)
-        .backgroundColor($r('app.color.bg_subtle'))
-        .borderRadius(AppTheme.RADIUS_SM)
+        .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+
+      HmButton({
+        labelText: this.isExporting ? '导出中…' : '导出并复制到剪贴板',
+        btnVariant: 'primary',
+        leadingIcon: 'check',
+        btnEnabled: !this.isExporting,
+        onAction: (): void => {
+          this.doExport();
+        }
+      })
+
+      if (this.exportPath.length > 0) {
+        Row({ space: AppTheme.SPACE_SM }) {
+          HmIcon({
+            iconKind: 'check_circle',
+            iconSizeValue: 20,
+            iconColorValue: $r('app.color.success')
+          })
+          Column({ space: 4 }) {
+            Text(`已导出 ${this.exportCourseCount} 门课程、${this.exportTaskCount} 个事项、${this.exportGradeCount} 条成绩`)
+              .fontSize(AppTheme.FONT_SMALL)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.success'))
+              .width('100%')
+            Text(`文件：${this.exportPath}`)
+              .fontSize(10)
+              .fontColor($r('app.color.text_tertiary'))
+              .maxLines(3)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .width('100%')
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+        }
+        .width('100%')
+        .padding(AppTheme.SPACE_MD)
+        .backgroundColor($r('app.color.success_soft'))
+        .borderRadius(AppTheme.RADIUS_MD)
+        .alignItems(VerticalAlign.Top)
       }
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -419,57 +453,60 @@ export struct DataTransferPage {
   ImportSection() {
     Column({ space: AppTheme.SPACE_MD }) {
       Text('导入课表 / 成绩')
-        .fontSize(AppTheme.FONT_BODY)
+        .fontSize(AppTheme.FONT_LIST_TITLE)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text_primary'))
         .width('100%')
       Text('可直接登录教务系统自动抓取课表与各学期成绩，也可选择 JSON 备份文件或读取剪贴板。导入自动识别文件包含课表、事项或成绩，并按内容分别替换；确认前不会写入。')
         .fontSize(AppTheme.FONT_CAPTION)
         .fontColor($r('app.color.text_secondary'))
-        .lineHeight(18)
+        .lineHeight(19)
         .width('100%')
 
-      Button('从教务系统导入')
-        .width('100%')
-        .height(AppTheme.TOUCH_MIN)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor($r('app.color.brand_primary'))
-        .backgroundColor($r('app.color.brand_soft'))
-        .borderRadius(AppTheme.RADIUS_MD)
-        .onClick((): void => {
+      HmButton({
+        labelText: '从教务系统导入',
+        btnVariant: 'tonal',
+        leadingIcon: 'calendar_plus',
+        onAction: (): void => {
           const param: EmptyRouteParam = { from: 'data-transfer' };
           this.navStack.pushPath({ name: RouteNames.ZF_IMPORT, param: param });
-        })
+        }
+      })
 
-      Button('选择 JSON 文件')
-        .width('100%')
-        .height(AppTheme.TOUCH_MIN)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor(Color.White)
-        .backgroundColor($r('app.color.brand_primary'))
-        .borderRadius(AppTheme.RADIUS_MD)
-        .onClick((): void => {
+      HmButton({
+        labelText: '选择 JSON 文件',
+        btnVariant: 'primary',
+        leadingIcon: 'doc',
+        onAction: (): void => {
           this.pickFileAndParse();
-        })
+        }
+      })
 
-      Button('读取剪贴板')
-        .width('100%')
-        .height(AppTheme.TOUCH_MIN)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor($r('app.color.text_primary'))
-        .backgroundColor($r('app.color.bg_subtle'))
-        .borderRadius(AppTheme.RADIUS_MD)
-        .onClick((): void => {
+      HmButton({
+        labelText: '读取剪贴板',
+        btnVariant: 'neutral',
+        onAction: (): void => {
           this.readFromClipboard();
-        })
+        }
+      })
 
       if (this.hasParsed) {
-        Column({ space: 4 }) {
-          Text(`识别到 ${this.summaryPartsText()}`)
-            .fontSize(AppTheme.FONT_SMALL)
-            .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.success'))
-            .width('100%')
+        Column({ space: 6 }) {
+          Row({ space: 6 }) {
+            HmIcon({
+              iconKind: 'check_circle',
+              iconSizeValue: 18,
+              iconColorValue: $r('app.color.success')
+            })
+            Text(`识别到 ${this.summaryPartsText()}`)
+              .fontSize(AppTheme.FONT_SMALL)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.success'))
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+
           if (this.configSummary.length > 0) {
             Text(this.configSummary)
               .fontSize(AppTheme.FONT_CAPTION)
@@ -539,54 +576,54 @@ export struct DataTransferPage {
           }
         }
         .width('100%')
-        .padding(AppTheme.SPACE_SM)
-        .backgroundColor($r('app.color.bg_subtle'))
-        .borderRadius(AppTheme.RADIUS_SM)
+        .padding(AppTheme.SPACE_MD)
+        .backgroundColor($r('app.color.brand_soft'))
+        .borderRadius(AppTheme.RADIUS_MD)
         .alignItems(HorizontalAlign.Start)
 
-        Button(this.isImporting ? '导入中…' : this.importButtonLabel())
-          .width('100%')
-          .height(AppTheme.TOUCH_MIN)
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor(Color.White)
-          .backgroundColor($r('app.color.brand_primary'))
-          .borderRadius(AppTheme.RADIUS_MD)
-          .enabled(!this.isImporting)
-          .onClick((): void => {
+        HmButton({
+          labelText: this.isImporting ? '导入中…' : this.importButtonLabel(),
+          btnVariant: 'primary',
+          btnEnabled: !this.isImporting,
+          onAction: (): void => {
             this.confirmImport();
-          })
+          }
+        })
       }
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
     .alignItems(HorizontalAlign.Start)
   }
 
   build() {
     NavDestination() {
       Scroll() {
-        Column({ space: AppTheme.SPACE_MD }) {
+        Column({ space: AppTheme.SPACE_LG }) {
           this.ExportSection()
           this.ImportSection()
 
           Text('说明：导出的 JSON 是一份完整备份，包含 courses（课表）、tasks（事项）、grades（成绩）以及学期配置。导入时自动识别文件内容：只有课表 → 只导入课表与配置；只有成绩 → 只导入成绩；两者都有 → 全部导入；文件缺少的部分保持本机数据不变；兼容旧版课表备份与单独成绩 JSON。本应用不解析 xlsx，PDF 课表需先在电脑端转成 JSON 再导入。')
             .fontSize(AppTheme.FONT_CAPTION)
-            .fontColor($r('app.color.text_tertiary'))
-            .lineHeight(17)
+            .fontColor($r('app.color.text_secondary'))
+            .lineHeight(19)
             .width('100%')
-            .padding({ top: AppTheme.SPACE_SM })
+            .padding(AppTheme.SPACE_MD)
+            .backgroundColor($r('app.color.bg_grouped'))
+            .borderRadius(AppTheme.RADIUS_MD)
         }
         .width('100%')
-        .padding(AppTheme.SPACE_LG)
+        .padding(AppTheme.PAGE_HORIZONTAL)
       }
       .width('100%')
       .height('100%')
       .align(Alignment.TopStart)
       .scrollBar(BarState.Off)
     }
-    .title('导入与导出')
+    .title('导入与导出', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
     // 离开本页时再补一次通知：此时课表页即将重新可见，能可靠收到并重载
     .onDisAppear((): void => {

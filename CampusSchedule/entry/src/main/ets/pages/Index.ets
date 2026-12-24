@@ -50,6 +50,7 @@ struct Index {
     .hideTitleBar(true)
     .mode(NavigationMode.Stack)
     .navDestination(this.PageMap)
+    .titleMode(NavigationTitleMode.Mini)
     .backgroundColor($r('app.color.bg_page'))
   }
 }

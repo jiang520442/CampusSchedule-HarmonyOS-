@@ -1,5 +1,6 @@
 import { AppTheme } from '../common/AppTheme';
 import { AppConstants } from '../common/AppConstants';
+import { HmIcon } from '../components/HmNative';
 
 /**
  * 关于页（FR-10）。
@@ -12,48 +13,74 @@ export struct AboutPage {
   @State appVersion: string = '1.0.0';
 
   @Builder
-  InfoRow(rowLabel: string, rowContent: string) {
-    Row() {
-      Text(rowLabel)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor($r('app.color.text_secondary'))
-        .width(88)
-      Text(rowContent)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-        .textAlign(TextAlign.End)
+  InfoRow(rowLabel: string, rowContent: string, showDivider: boolean) {
+    Column() {
+      Row() {
+        Text(rowLabel)
+          .fontSize(AppTheme.FONT_BODY)
+          .fontColor($r('app.color.text_secondary'))
+          .width(88)
+        Text(rowContent)
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontColor($r('app.color.text_primary'))
+          .layoutWeight(1)
+          .textAlign(TextAlign.End)
+      }
+      .width('100%')
+      .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, top: 15, bottom: 15 })
+      .alignItems(VerticalAlign.Center)
+      if (showDivider) {
+        Divider()
+          .color($r('app.color.divider'))
+          .margin({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
+      }
     }
     .width('100%')
-    .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
   }
 
   @Builder
   ParagraphBlock(titleText: string, bodyText: string) {
     Column({ space: AppTheme.SPACE_SM }) {
       Text(titleText)
-        .fontSize(AppTheme.FONT_BODY)
+        .fontSize(AppTheme.FONT_LIST_TITLE)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text_primary'))
         .width('100%')
       Text(bodyText)
         .fontSize(AppTheme.FONT_SMALL)
         .fontColor($r('app.color.text_secondary'))
-        .lineHeight(21)
+        .lineHeight(22)
         .width('100%')
     }
     .width('100%')
     .padding(AppTheme.SPACE_LG)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
     .alignItems(HorizontalAlign.Start)
   }
 
   build() {
     NavDestination() {
       Scroll() {
-        Column({ space: AppTheme.SPACE_MD }) {
+        Column({ space: AppTheme.SPACE_LG }) {
           Column({ space: AppTheme.SPACE_SM }) {
+            Column() {
+              HmIcon({
+                iconKind: 'calendar',
+                iconSizeValue: 32,
+                iconColorValue: Color.White
+              })
+            }
+            .width(64)
+            .height(64)
+            .borderRadius(18)
+            .backgroundColor($r('app.color.brand_primary'))
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .shadow({ radius: 12, color: '#260A59F7', offsetX: 0, offsetY: 4 })
+            .margin({ bottom: AppTheme.SPACE_XS })
+
             Text('课程表')
               .fontSize(26)
               .fontWeight(FontWeight.Bold)
@@ -64,26 +91,27 @@ export struct AboutPage {
             Text(`版本 ${this.appVersion}`)
               .fontSize(AppTheme.FONT_CAPTION)
               .fontColor($r('app.color.text_tertiary'))
+              .backgroundColor($r('app.color.bg_subtle'))
+              .borderRadius(AppTheme.RADIUS_PILL)
+              .padding({ left: 10, right: 10, top: 3, bottom: 3 })
+              .margin({ top: AppTheme.SPACE_XS })
           }
           .width('100%')
-          .padding({ top: AppTheme.SPACE_XL, bottom: AppTheme.SPACE_MD })
-          .alignItems(HorizontalAlign.Start)
+          .padding({ top: AppTheme.SPACE_LG, bottom: AppTheme.SPACE_XS })
+          .alignItems(HorizontalAlign.Center)
 
           Column() {
-            this.InfoRow('应用模型', 'Stage 模型')
-            Divider().color($r('app.color.divider'))
-            this.InfoRow('开发语言', 'ArkTS / ArkUI 声明式')
-            Divider().color($r('app.color.divider'))
-            this.InfoRow('状态管理', 'V1（@State / @Prop / @Link）')
-            Divider().color($r('app.color.divider'))
-            this.InfoRow('数据存储', 'RelationalStore（课程 / 事项 / 成绩）+ Preferences')
-            Divider().color($r('app.color.divider'))
-            this.InfoRow('兼容版本', 'HarmonyOS 5.0.0 及以上')
+            this.InfoRow('应用模型', 'Stage 模型', true)
+            this.InfoRow('开发语言', 'ArkTS / ArkUI 声明式', true)
+            this.InfoRow('状态管理', 'V1（@State / @Prop / @Link）', true)
+            this.InfoRow('数据存储', 'RelationalStore（课程 / 事项 / 成绩）+ Preferences', true)
+            this.InfoRow('兼容版本', 'HarmonyOS 5.0.0 及以上', false)
           }
           .width('100%')
-          .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
           .backgroundColor($r('app.color.bg_card'))
           .borderRadius(AppTheme.RADIUS_LG)
+          .border({ width: 1, color: $r('app.color.border_subtle') })
+          .clip(true)
 
           this.ParagraphBlock('能做什么',
             '以周为单位浏览课表，支持单双周与离散/区间周次过滤；课程支持手动录入、编辑与删除，并在保存前做时间冲突检测；'
@@ -103,14 +131,18 @@ export struct AboutPage {
               + '但受模拟器提醒配额限制，真机效果仍待验证。')
         }
         .width('100%')
-        .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, bottom: AppTheme.SPACE_XL })
+        .padding({
+          left: AppTheme.PAGE_HORIZONTAL,
+          right: AppTheme.PAGE_HORIZONTAL,
+          bottom: AppTheme.SPACE_XL
+        })
       }
       .width('100%')
       .height('100%')
       .align(Alignment.TopStart)
       .scrollBar(BarState.Off)
     }
-    .title('关于')
+    .title('关于', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
   }
 }

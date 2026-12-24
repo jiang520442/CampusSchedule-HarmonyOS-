@@ -9,6 +9,7 @@ import { CourseInfo } from '../domain/CourseInfo';
 import { ReminderOccurrence } from '../domain/ReminderPlanner';
 import { StepperControl } from '../components/StepperControl';
 import { CampusLoadingView } from '../components/StateViews';
+import { HmButton, HmIcon, HmListRow, HmSectionTitle } from '../components/HmNative';
 import { ReminderService } from '../common/ReminderService';
 import { AppLogger } from '../common/AppLogger';
 
@@ -19,6 +20,7 @@ import { AppLogger } from '../common/AppLogger';
  */
 @Component
 export struct SettingsPage {
+  @State dateRowPressed: boolean = false
   navStack: NavPathStack = new NavPathStack();
 
   @State isLoading: boolean = true;
@@ -203,14 +205,17 @@ export struct SettingsPage {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
         Text('学期名称')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
           .width(72)
         TextInput({ placeholder: '如：2026-2027 秋季', text: this.semesterNameText })
           .layoutWeight(1)
-          .height(40)
+          .height(AppTheme.INPUT_HEIGHT)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.semesterNameText = value;
           })
@@ -218,22 +223,32 @@ export struct SettingsPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Column({ space: 4 }) {
+      Divider().color($r('app.color.divider'))
+
+      Column({ space: 6 }) {
         Row() {
           Text('开学第一天')
-            .fontSize(AppTheme.FONT_SMALL)
-            .fontColor($r('app.color.text_secondary'))
-            .width(72)
-          Text(this.startDayLabelText)
-            .fontSize(AppTheme.FONT_BODY)
-            .fontColor($r('app.color.brand_primary'))
-            .layoutWeight(1)
-            .textAlign(TextAlign.End)
-            .onClick((): void => {
-              this.pickStartDate();
+            .fontSize(14)
+            .fontColor($r('app.color.text_primary'))
+            .width(78)
+          Row({ space: 4 }) {
+            Text(this.startDayLabelText)
+              .fontSize(AppTheme.FONT_SMALL)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.brand_primary'))
+            HmIcon({
+              iconKind: 'right',
+              iconSizeValue: 13,
+              iconColorValue: $r('app.color.brand_primary')
             })
+          }
+          .height(32)
+          .padding({ left: 10, right: 8 })
+          .backgroundColor($r('app.color.brand_soft'))
+          .borderRadius(AppTheme.RADIUS_PILL)
         }
         .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween)
         .alignItems(VerticalAlign.Center)
 
         Text(this.firstWeekRangeText)
@@ -243,11 +258,27 @@ export struct SettingsPage {
           .textAlign(TextAlign.End)
       }
       .width('100%')
+      .padding({ top: 4, bottom: 4 })
+      .borderRadius(AppTheme.RADIUS_MD)
+      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.99 })
+      .backgroundColor(this.dateRowPressed ? ($r('app.color.bg_subtle')) : (Color.Transparent))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.dateRowPressed = true
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.dateRowPressed = false
+      }
+    })
+      .onClick((): void => {
+        this.pickStartDate();
+      })
+
+      Divider().color($r('app.color.divider'))
 
       Row() {
         Text('总周数')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
           .width(72)
         Row() {
           StepperControl({
@@ -269,20 +300,24 @@ export struct SettingsPage {
 
       Text(this.weekPreviewHint)
         .fontSize(AppTheme.FONT_CAPTION)
-        .fontColor($r('app.color.text_tertiary'))
+        .fontColor($r('app.color.brand_primary'))
         .width('100%')
+        .padding({ left: 10, right: 10, top: 7, bottom: 7 })
+        .backgroundColor($r('app.color.brand_soft'))
+        .borderRadius(AppTheme.RADIUS_SM)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   PreferenceSection() {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
-        Column({ space: 2 }) {
+        Column({ space: 3 }) {
           Text('课前提醒')
             .fontSize(AppTheme.FONT_BODY)
             .fontColor($r('app.color.text_primary'))
@@ -305,7 +340,7 @@ export struct SettingsPage {
       if (this.remindEnabled) {
         Row() {
           Text('提前')
-            .fontSize(AppTheme.FONT_SMALL)
+            .fontSize(14)
             .fontColor($r('app.color.text_secondary'))
             .width(72)
           Row() {
@@ -329,7 +364,7 @@ export struct SettingsPage {
       Divider().color($r('app.color.divider'))
 
       Row() {
-        Column({ space: 2 }) {
+        Column({ space: 3 }) {
           Text('显示周末')
             .fontSize(AppTheme.FONT_BODY)
             .fontColor($r('app.color.text_primary'))
@@ -352,16 +387,18 @@ export struct SettingsPage {
       Divider().color($r('app.color.divider'))
 
       Row() {
-        Column({ space: 2 }) {
+        Column({ space: 3 }) {
           Text('记住教务账号密码')
             .fontSize(AppTheme.FONT_BODY)
             .fontColor($r('app.color.text_primary'))
           Text('默认不记住：进入导入页会清除登录态与缓存；勾选后保留 Cookie 便于下次免登录')
             .fontSize(AppTheme.FONT_CAPTION)
             .fontColor($r('app.color.text_tertiary'))
+            .lineHeight(18)
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
+        .margin({ right: AppTheme.SPACE_SM })
 
         Toggle({ type: ToggleType.Switch, isOn: this.rememberZfAccount })
           .selectedColor($r('app.color.brand_primary'))
@@ -374,100 +411,92 @@ export struct SettingsPage {
       .alignItems(VerticalAlign.Center)
 
       if (this.remindEnabled) {
-        Column({ space: 2 }) {
-          if (this.hasNextReminder) {
-            Text('下一条提醒')
-              .fontSize(AppTheme.FONT_CAPTION)
-              .fontColor($r('app.color.text_tertiary'))
-              .width('100%')
-            Text(this.nextReminderText)
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontWeight(FontWeight.Medium)
-              .fontColor($r('app.color.brand_primary'))
-              .width('100%')
-            Text(this.nextReminderHint)
-              .fontSize(AppTheme.FONT_CAPTION)
-              .fontColor($r('app.color.text_secondary'))
-              .width('100%')
-          } else {
-            Text('暂无待提醒课程')
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontColor($r('app.color.text_secondary'))
-              .width('100%')
-            Text(this.nextReminderHint)
-              .fontSize(AppTheme.FONT_CAPTION)
-              .fontColor($r('app.color.text_tertiary'))
-              .width('100%')
+        Row({ space: AppTheme.SPACE_MD }) {
+          HmIcon({
+            iconKind: 'bell',
+            iconSizeValue: 20,
+            iconColorValue: this.hasNextReminder
+              ? $r('app.color.brand_primary') : $r('app.color.text_tertiary')
+          })
+          Column({ space: 3 }) {
+            if (this.hasNextReminder) {
+              Text('下一条提醒')
+                .fontSize(AppTheme.FONT_CAPTION)
+                .fontColor($r('app.color.text_tertiary'))
+                .width('100%')
+              Text(this.nextReminderText)
+                .fontSize(AppTheme.FONT_SMALL)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.brand_primary'))
+                .width('100%')
+              Text(this.nextReminderHint)
+                .fontSize(AppTheme.FONT_CAPTION)
+                .fontColor($r('app.color.text_secondary'))
+                .width('100%')
+            } else {
+              Text('暂无待提醒课程')
+                .fontSize(AppTheme.FONT_SMALL)
+                .fontColor($r('app.color.text_secondary'))
+                .width('100%')
+              Text(this.nextReminderHint)
+                .fontSize(AppTheme.FONT_CAPTION)
+                .fontColor($r('app.color.text_tertiary'))
+                .width('100%')
+            }
           }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
-        .padding(AppTheme.SPACE_SM)
+        .padding(AppTheme.SPACE_MD)
         .backgroundColor(this.hasNextReminder
           ? $r('app.color.brand_soft')
           : $r('app.color.bg_subtle'))
-        .borderRadius(AppTheme.RADIUS_SM)
-        .alignItems(HorizontalAlign.Start)
+        .borderRadius(AppTheme.RADIUS_MD)
+        .alignItems(VerticalAlign.Center)
       }
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   DataSection() {
     Column() {
-      Row() {
-        Text('导入与导出')
-          .fontSize(AppTheme.FONT_BODY)
-          .fontColor($r('app.color.text_primary'))
-          .layoutWeight(1)
-        Text('›')
-          .fontSize(18)
-          .fontColor($r('app.color.text_tertiary'))
-      }
-      .width('100%')
-      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
-      .onClick((): void => {
-        this.openDataTransfer();
+      HmListRow({
+        rowTitle: '导入与导出',
+        leadingIcon: 'doc',
+        onAction: (): void => {
+          this.openDataTransfer();
+        }
       })
-
-      Divider().color($r('app.color.divider'))
-
-      Row() {
-        Text('关于课程表')
-          .fontSize(AppTheme.FONT_BODY)
-          .fontColor($r('app.color.text_primary'))
-          .layoutWeight(1)
-        Text('›')
-          .fontSize(18)
-          .fontColor($r('app.color.text_tertiary'))
-      }
-      .width('100%')
-      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
-      .onClick((): void => {
-        this.openAbout();
+      Divider().color($r('app.color.divider')).margin({ left: 52 })
+      HmListRow({
+        rowTitle: '关于课程表',
+        leadingIcon: 'info',
+        onAction: (): void => {
+          this.openAbout();
+        }
       })
-
-      Divider().color($r('app.color.divider'))
-
-      Row() {
-        Text('清空全部数据')
-          .fontSize(AppTheme.FONT_BODY)
-          .fontColor($r('app.color.danger'))
-          .layoutWeight(1)
-      }
-      .width('100%')
-      .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
-      .onClick((): void => {
-        this.confirmClearData();
+      Divider().color($r('app.color.divider')).margin({ left: 52 })
+      HmListRow({
+        rowTitle: '清空全部数据',
+        leadingIcon: 'trash',
+        isDanger: true,
+        showChevron: false,
+        onAction: (): void => {
+          this.confirmClearData();
+        }
       })
     }
     .width('100%')
-    .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
+    .clip(true)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   build() {
@@ -477,13 +506,18 @@ export struct SettingsPage {
       } else {
         Column() {
           Scroll() {
-            Column({ space: AppTheme.SPACE_MD }) {
+            Column({ space: AppTheme.SPACE_SM }) {
+              HmSectionTitle({ sectionTitle: '学期与周次' })
               this.SemesterSection()
+              HmSectionTitle({ sectionTitle: '偏好与提醒' })
+                .margin({ top: AppTheme.SPACE_SM })
               this.PreferenceSection()
+              HmSectionTitle({ sectionTitle: '数据与关于' })
+                .margin({ top: AppTheme.SPACE_SM })
               this.DataSection()
             }
             .width('100%')
-            .padding(AppTheme.SPACE_LG)
+            .padding(AppTheme.PAGE_HORIZONTAL)
           }
           .layoutWeight(1)
           .width('100%')
@@ -491,31 +525,31 @@ export struct SettingsPage {
           .scrollBar(BarState.Off)
 
           Row() {
-            Button(this.isSaving ? '保存中…' : '保存设置')
-              .width('100%')
-              .height(AppTheme.TOUCH_MIN + 4)
-              .fontSize(AppTheme.FONT_BODY)
-              .fontColor(Color.White)
-              .backgroundColor($r('app.color.brand_primary'))
-              .borderRadius(AppTheme.RADIUS_MD)
-              .enabled(!this.isSaving)
-              .onClick((): void => {
+            HmButton({
+              labelText: this.isSaving ? '保存中…' : '保存设置',
+              btnVariant: 'primary',
+              btnHeightValue: AppTheme.PRIMARY_BUTTON_HEIGHT,
+              btnEnabled: !this.isSaving,
+              onAction: (): void => {
                 this.save();
-              })
+              }
+            })
           }
           .width('100%')
           .padding({
-            left: AppTheme.SPACE_LG,
-            right: AppTheme.SPACE_LG,
-            top: AppTheme.SPACE_SM,
+            left: AppTheme.PAGE_HORIZONTAL,
+            right: AppTheme.PAGE_HORIZONTAL,
+            top: AppTheme.SPACE_MD,
             bottom: AppTheme.SPACE_LG
           })
+          .backgroundColor($r('app.color.bg_card'))
+          .border({ width: { top: 1 }, color: $r('app.color.divider') })
         }
         .width('100%')
         .height('100%')
       }
     }
-    .title('设置')
+    .title('设置', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
     .onReady((context: NavDestinationContext): void => {
       this.loadConfig();

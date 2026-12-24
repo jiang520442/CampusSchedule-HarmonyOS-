@@ -9,6 +9,7 @@ import { describeZfFields, parseZfSchedule } from '../domain/ZfScheduleParser';
 import { describeZfGradeFields, parseZfGrades } from '../domain/ZfGradeParser';
 import { gradeScoreDisplay, gradeTermKey } from '../domain/GradeRules';
 import { ReminderService } from '../common/ReminderService';
+import { HmButton } from '../components/HmNative';
 
 /** 教务系统入口：正方 jwglxt 的学生课表查询页 */
 const ZF_ENTRY_URL: string =
@@ -468,10 +469,23 @@ export struct ZfImportPage {
   @Builder
   StatusBar() {
     Column({ space: 4 }) {
-      Text(this.statusText)
-        .fontSize(AppTheme.FONT_CAPTION)
-        .fontColor($r('app.color.text_secondary'))
-        .width('100%')
+      Row({ space: AppTheme.SPACE_SM }) {
+        Column()
+          .width(8)
+          .height(8)
+          .borderRadius(4)
+          .backgroundColor(this.errorText.length > 0
+            ? $r('app.color.danger')
+            : (this.hasImportableData() ? $r('app.color.success') : $r('app.color.brand_primary')))
+        Text(this.statusText)
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary'))
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
       if (this.errorText.length > 0) {
         Text(this.errorText)
           .fontSize(AppTheme.FONT_CAPTION)
@@ -502,118 +516,137 @@ export struct ZfImportPage {
       }
     }
     .width('100%')
-    .padding({ left: AppTheme.SPACE_MD, right: AppTheme.SPACE_MD, top: AppTheme.SPACE_SM })
+    .padding({
+      left: AppTheme.PAGE_HORIZONTAL,
+      right: AppTheme.PAGE_HORIZONTAL,
+      top: 10,
+      bottom: 10
+    })
+    .backgroundColor($r('app.color.bg_card'))
+    .border({ width: { bottom: 1 }, color: $r('app.color.divider') })
   }
 
   @Builder
   BottomBar() {
-    Column({ space: AppTheme.SPACE_SM }) {
+    Column({ space: AppTheme.SPACE_MD }) {
       if (this.hasImportableData()) {
-        Text(this.importButtonLabel())
-          .fontSize(AppTheme.FONT_BODY)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.brand_primary'))
-          .width('100%')
-        if (this.isParsed) {
-          Text(`课程：${this.previewNames.join('、')}${this.parsedCount > 5 ? ' 等' : ''}`)
-            .fontSize(AppTheme.FONT_CAPTION)
-            .fontColor($r('app.color.text_secondary'))
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Column({ space: 6 }) {
+          Text('导入预览')
+            .fontSize(AppTheme.FONT_SMALL)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.brand_primary'))
             .width('100%')
-        }
-        if (this.parsedGradeCount > 0) {
-          Text(`成绩：${this.gradePreviewLines.join('、')}${this.parsedGradeCount > 4 ? ' 等' : ''}`)
-            .fontSize(AppTheme.FONT_CAPTION)
-            .fontColor($r('app.color.text_secondary'))
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('100%')
-        }
-        if (this.gradeErrorText.length > 0) {
-          Text(this.gradeErrorText)
-            .fontSize(AppTheme.FONT_CAPTION)
-            .fontColor($r('app.color.warning'))
-            .width('100%')
-        }
-        Text('确认后将同时替换当前课表与成绩（分别入库）；暂无成绩记录时不会清空已有成绩。')
-          .fontSize(10)
-          .fontColor($r('app.color.text_tertiary'))
-          .lineHeight(15)
-          .width('100%')
-        Button(this.isImporting ? '导入中…' : this.importButtonLabel())
-          .width('100%')
-          .height(AppTheme.TOUCH_MIN)
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor(Color.White)
-          .backgroundColor($r('app.color.brand_primary'))
-          .borderRadius(AppTheme.RADIUS_MD)
-          .enabled(!this.isImporting)
-          .onClick((): void => {
-            this.performImport();
-          })
-      } else {
-        Column({ space: AppTheme.SPACE_SM }) {
-          // 勾选才保留账号密码；不勾选则离开页面后不残留
-          Row({ space: 6 }) {
-            Checkbox({ name: 'rememberAccount', group: 'zfImport' })
-              .select(this.rememberAccount)
-              .selectedColor($r('app.color.brand_primary'))
-              .width(20)
-              .height(20)
-              .onChange((value: boolean) => {
-                this.rememberAccount = value;
-                AppContainer.settingsRepo.saveRememberAccount(value);
-                if (!value) {
-                  // 取消勾选时立即清掉本次会话的登录态，避免残留
-                  try {
-                    webview.WebCookieManager.clearAllCookiesSync();
-                    AppLogger.info('已取消记住账密，登录态已清除');
-                  } catch (error) {
-                    AppLogger.warn(`清除登录态失败: ${JSON.stringify(error)}`);
-                  }
-                }
-              })
-            Text('记住本次导入的账号和密码')
+          if (this.isParsed) {
+            Text(`课程：${this.previewNames.join('、')}${this.parsedCount > 5 ? ' 等' : ''}`)
               .fontSize(AppTheme.FONT_CAPTION)
               .fontColor($r('app.color.text_secondary'))
-              .layoutWeight(1)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .width('100%')
           }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
+          if (this.parsedGradeCount > 0) {
+            Text(`成绩：${this.gradePreviewLines.join('、')}${this.parsedGradeCount > 4 ? ' 等' : ''}`)
+              .fontSize(AppTheme.FONT_CAPTION)
+              .fontColor($r('app.color.text_secondary'))
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .width('100%')
+          }
+          if (this.gradeErrorText.length > 0) {
+            Text(this.gradeErrorText)
+              .fontSize(AppTheme.FONT_CAPTION)
+              .fontColor($r('app.color.warning'))
+              .width('100%')
+          }
+          Text('确认后将同时替换当前课表与成绩（分别入库）；暂无成绩记录时不会清空已有成绩。')
+            .fontSize(10)
+            .fontColor($r('app.color.text_tertiary'))
+            .lineHeight(15)
+            .width('100%')
+        }
+        .width('100%')
+        .padding(AppTheme.SPACE_MD)
+        .backgroundColor($r('app.color.brand_soft'))
+        .borderRadius(AppTheme.RADIUS_MD)
+        .alignItems(HorizontalAlign.Start)
 
-          Row({ space: AppTheme.SPACE_SM }) {
-            Button('重新识别')
-              .layoutWeight(1)
-              .height(AppTheme.TOUCH_MIN - 8)
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontColor($r('app.color.brand_primary'))
-              .backgroundColor($r('app.color.brand_soft'))
-              .borderRadius(AppTheme.RADIUS_MD)
-              .onClick((): void => {
+        HmButton({
+          labelText: this.isImporting ? '导入中…' : this.importButtonLabel(),
+          btnVariant: 'primary',
+          btnEnabled: !this.isImporting,
+          onAction: (): void => {
+            this.performImport();
+          }
+        })
+      } else {
+        // 勾选才保留账号密码；不勾选则离开页面后不残留
+        Row({ space: 8 }) {
+          Checkbox({ name: 'rememberAccount', group: 'zfImport' })
+            .select(this.rememberAccount)
+            .selectedColor($r('app.color.brand_primary'))
+            .width(20)
+            .height(20)
+            .onChange((value: boolean) => {
+              this.rememberAccount = value;
+              AppContainer.settingsRepo.saveRememberAccount(value);
+              if (!value) {
+                // 取消勾选时立即清掉本次会话的登录态，避免残留
+                try {
+                  webview.WebCookieManager.clearAllCookiesSync();
+                  AppLogger.info('已取消记住账密，登录态已清除');
+                } catch (error) {
+                  AppLogger.warn(`清除登录态失败: ${JSON.stringify(error)}`);
+                }
+              }
+            })
+          Text('记住本次导入的账号和密码')
+            .fontSize(AppTheme.FONT_SMALL)
+            .fontColor($r('app.color.text_secondary'))
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .height(32)
+        .alignItems(VerticalAlign.Center)
+
+        Row({ space: AppTheme.SPACE_MD }) {
+          Row() {
+            HmButton({
+              labelText: '重新识别',
+              btnVariant: 'tonal',
+              btnHeightValue: 40,
+              onAction: (): void => {
                 this.webController.runJavaScript('window.__zfStarted=false;');
                 this.injectFetch();
-              })
-            Button('重新加载')
-              .layoutWeight(1)
-              .height(AppTheme.TOUCH_MIN - 8)
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontColor($r('app.color.text_primary'))
-              .backgroundColor($r('app.color.bg_subtle'))
-              .borderRadius(AppTheme.RADIUS_MD)
-              .onClick((): void => {
+              }
+            })
+          }
+          .layoutWeight(1)
+
+          Row() {
+            HmButton({
+              labelText: '重新加载',
+              btnVariant: 'neutral',
+              btnHeightValue: 40,
+              onAction: (): void => {
                 this.webController.refresh();
                 this.statusText = '已刷新';
-              })
+              }
+            })
           }
-          .width('100%')
+          .layoutWeight(1)
         }
         .width('100%')
       }
     }
     .width('100%')
-    .padding(AppTheme.SPACE_MD)
+    .padding({
+      left: AppTheme.PAGE_HORIZONTAL,
+      right: AppTheme.PAGE_HORIZONTAL,
+      top: 10,
+      bottom: 12
+    })
     .backgroundColor($r('app.color.bg_card'))
+    .border({ width: { top: 1 }, color: $r('app.color.divider') })
   }
 
   build() {
@@ -649,7 +682,7 @@ export struct ZfImportPage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
     }
-    .title('从教务系统导入')
+    .title('从教务系统导入', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
   }
 }

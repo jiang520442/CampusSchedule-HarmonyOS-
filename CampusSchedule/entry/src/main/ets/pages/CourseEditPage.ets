@@ -6,6 +6,7 @@ import { CourseInfo, CourseWeekType, createEmptyCourse } from '../domain/CourseI
 import { findConflictCourse, parseWeekSetText, resolveTeachingWeek } from '../domain/ScheduleRules';
 import { StepperControl } from '../components/StepperControl';
 import { CampusLoadingView } from '../components/StateViews';
+import { HmButton, HmChip, HmSectionTitle } from '../components/HmNative';
 import { ReminderService } from '../common/ReminderService';
 import { AppLogger } from '../common/AppLogger';
 
@@ -16,6 +17,7 @@ import { AppLogger } from '../common/AppLogger';
  */
 @Component
 export struct CourseEditPage {
+  @State pressedDayKey: string = ''
   navStack: NavPathStack = new NavPathStack();
 
   @State editCourseId: string = '';
@@ -178,14 +180,17 @@ export struct CourseEditPage {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
         Text('课程名')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(64)
         TextInput({ placeholder: '如：高等数学 A', text: this.courseNameText })
           .layoutWeight(1)
-          .height(40)
+          .height(AppTheme.INPUT_HEIGHT)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.courseNameText = value;
           })
@@ -193,16 +198,21 @@ export struct CourseEditPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
+      Divider().color($r('app.color.divider'))
+
       Row() {
         Text('教师')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(64)
         TextInput({ placeholder: '选填', text: this.teacherText })
           .layoutWeight(1)
-          .height(40)
+          .height(AppTheme.INPUT_HEIGHT)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.teacherText = value;
           })
@@ -210,16 +220,21 @@ export struct CourseEditPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
+      Divider().color($r('app.color.divider'))
+
       Row() {
         Text('地点')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(64)
         TextInput({ placeholder: '如：教学楼 A301', text: this.locationText })
           .layoutWeight(1)
-          .height(40)
+          .height(AppTheme.INPUT_HEIGHT)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.locationText = value;
           })
@@ -228,9 +243,10 @@ export struct CourseEditPage {
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
@@ -238,40 +254,52 @@ export struct CourseEditPage {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
         Text('星期')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(44)
         Row({ space: 4 }) {
           ForEach(AppConstants.WEEKDAY_LABELS, (dayText: string, dayOffset: number) => {
             Text(dayText)
               .fontSize(AppTheme.FONT_SMALL)
+              .fontWeight(this.selectedDay === dayOffset + 1 ? FontWeight.Medium : FontWeight.Normal)
               .fontColor(this.selectedDay === dayOffset + 1
-                ? Color.White
-                : $r('app.color.text_primary'))
-              .width(32)
-              .height(32)
+                ? Color.White : $r('app.color.text_primary'))
               .textAlign(TextAlign.Center)
+              .height(32)
+              .layoutWeight(1)
               .backgroundColor(this.selectedDay === dayOffset + 1
-                ? $r('app.color.brand_primary')
-                : $r('app.color.bg_subtle'))
+                ? $r('app.color.brand_primary') : $r('app.color.bg_subtle'))
               .borderRadius(16)
+              .clickEffect({ level: ClickEffectLevel.LIGHT, scale: AppTheme.PRESS_SCALE_CHIP })
+              .backgroundColor(this.pressedDayKey === (`wd_${dayOffset + 1}`) ? (this.selectedDay === dayOffset + 1
+                    ? $r('app.color.brand_primary_pressed') : $r('app.color.bg_pressed_neutral')) : (this.selectedDay === dayOffset + 1
+                    ? $r('app.color.brand_primary') : $r('app.color.bg_subtle')))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.pressedDayKey = `wd_${dayOffset + 1}`
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.pressedDayKey = ''
+      }
+    })
               .onClick((): void => {
                 this.selectedDay = dayOffset + 1;
               })
-          }, (dayText: string, dayOffset: number): string => `ed_${dayOffset}`)
+          }, (dayText: string, dayOffset: number): string =>
+            `ed_${dayOffset}_${this.selectedDay === dayOffset + 1 ? 1 : 0}`)
         }
         .layoutWeight(1)
-        .justifyContent(FlexAlign.End)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
+      Divider().color($r('app.color.divider'))
+
       Row() {
         Text('节次')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
-        Row({ space: 6 }) {
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(56)
+        Row({ space: 4 }) {
           StepperControl({
             stepValue: this.selectedStartPeriod,
             stepMin: 1,
@@ -300,17 +328,19 @@ export struct CourseEditPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
+      Divider().color($r('app.color.divider'))
+
       Row() {
         Text('周次')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
-        Row({ space: 6 }) {
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(56)
+        Row({ space: 4 }) {
           StepperControl({
             stepValue: this.selectedStartWeek,
             stepMin: 1,
             stepMax: this.selectedEndWeek,
-            stepSuffix: '周',
+            stepSuffix: '',
             onStepChange: (nextValue: number): void => {
               this.selectedStartWeek = nextValue;
               this.weekSetTextInput = '';
@@ -323,7 +353,7 @@ export struct CourseEditPage {
             stepValue: this.selectedEndWeek,
             stepMin: this.selectedStartWeek,
             stepMax: this.totalWeeksLimit,
-            stepSuffix: '周',
+            stepSuffix: '',
             onStepChange: (nextValue: number): void => {
               this.selectedEndWeek = nextValue;
               this.weekSetTextInput = '';
@@ -336,45 +366,52 @@ export struct CourseEditPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Row() {
+      Text('周次单位：周；连续区间与离散周次二选一，填写离散周次时优先生效')
+        .fontSize(AppTheme.FONT_CAPTION)
+        .fontColor($r('app.color.text_tertiary'))
+        .width('100%')
+
+      Column({ space: AppTheme.SPACE_SM }) {
         Text('离散周次')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width('100%')
         TextInput({ placeholder: '可选，如 1-5,7-18；留空按起止周', text: this.weekSetTextInput })
-          .layoutWeight(1)
-          .height(40)
-          .fontSize(AppTheme.FONT_SMALL)
+          .width('100%')
+          .height(AppTheme.INPUT_HEIGHT)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.weekSetTextInput = value;
           })
       }
       .width('100%')
-      .alignItems(VerticalAlign.Center)
+      .alignItems(HorizontalAlign.Start)
+
+      Divider().color($r('app.color.divider'))
 
       Row() {
         Text('周类型')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
-        Row({ space: 6 }) {
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(56)
+        Row({ space: 8 }) {
           ForEach(['每周', '单周', '双周'], (typeText: string, typeIndex: number) => {
-            Text(typeText)
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontColor(this.selectedWeekType === typeIndex
-                ? Color.White
-                : $r('app.color.text_primary'))
-              .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-              .backgroundColor(this.selectedWeekType === typeIndex
-                ? $r('app.color.brand_primary')
-                : $r('app.color.bg_subtle'))
-              .borderRadius(AppTheme.RADIUS_PILL)
-              .onClick((): void => {
+            HmChip({
+              labelText: typeText,
+              isSelected: this.selectedWeekType === typeIndex,
+              chipStyle: 'pill',
+              chipHeight: 32,
+              chipPaddingH: 12,
+              onAction: (): void => {
                 this.selectedWeekType = typeIndex;
-              })
-          }, (typeText: string, typeIndex: number): string => `wt_${typeIndex}`)
+              }
+            })
+          }, (typeText: string, typeIndex: number): string =>
+            `wt_${typeIndex}_${this.selectedWeekType === typeIndex ? 1 : 0}`)
         }
         .layoutWeight(1)
         .justifyContent(FlexAlign.End)
@@ -383,34 +420,45 @@ export struct CourseEditPage {
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   ExtraSection() {
-    Column({ space: AppTheme.SPACE_MD }) {
+    Column({ space: AppTheme.SPACE_LG }) {
       Row() {
         Text('颜色')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
-        Row({ space: 5 }) {
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(44)
+        Row({ space: 4 }) {
           ForEach(AppConstants.COURSE_COLORS, (colorItem: string, colorIndex: number) => {
-            Column()
-              .width(24)
-              .height(24)
-              .backgroundColor(colorItem)
-              .borderRadius(12)
-              .border({
-                width: this.selectedColor === colorItem ? 2 : 0,
-                color: $r('app.color.text_primary')
-              })
-              .onClick((): void => {
-                this.selectedColor = colorItem;
-              })
-          }, (colorItem: string, colorIndex: number): string => `cc_${colorIndex}`)
+            Column() {
+              Column()
+                .width(20)
+                .height(20)
+                .backgroundColor(colorItem)
+                .borderRadius(10)
+            }
+            .width(28)
+            .height(28)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .borderRadius(14)
+            .border({
+              width: this.selectedColor === colorItem ? 2 : 0,
+              color: $r('app.color.brand_primary')
+            })
+            .backgroundColor(Color.Transparent)
+            .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.86 })
+            .onClick((): void => {
+              this.selectedColor = colorItem;
+            })
+          }, (colorItem: string, colorIndex: number): string =>
+            `cc_${colorIndex}_${this.selectedColor === colorItem ? 1 : 0}`)
         }
         .layoutWeight(1)
         .justifyContent(FlexAlign.End)
@@ -418,27 +466,34 @@ export struct CourseEditPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Row() {
+      Divider().color($r('app.color.divider'))
+
+      Column({ space: AppTheme.SPACE_SM }) {
         Text('备注')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width('100%')
         TextArea({ placeholder: '选填，如考试形式、注意事项', text: this.remarkText })
-          .layoutWeight(1)
-          .height(72)
+          .width('100%')
+          .height(84)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
+          .padding(AppTheme.SPACE_MD)
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.remarkText = value;
           })
       }
       .width('100%')
-      .alignItems(VerticalAlign.Top)
+      .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   build() {
@@ -448,13 +503,18 @@ export struct CourseEditPage {
       } else {
         Column() {
           Scroll() {
-            Column({ space: AppTheme.SPACE_MD }) {
+            Column({ space: AppTheme.SPACE_SM }) {
+              HmSectionTitle({ sectionTitle: '基本信息' })
               this.BasicSection()
+              HmSectionTitle({ sectionTitle: '上课时间' })
+                .margin({ top: AppTheme.SPACE_SM })
               this.ScheduleSection()
+              HmSectionTitle({ sectionTitle: '外观与备注' })
+                .margin({ top: AppTheme.SPACE_SM })
               this.ExtraSection()
             }
             .width('100%')
-            .padding(AppTheme.SPACE_LG)
+            .padding(AppTheme.PAGE_HORIZONTAL)
           }
           .layoutWeight(1)
           .width('100%')
@@ -462,32 +522,31 @@ export struct CourseEditPage {
           .scrollBar(BarState.Off)
 
           Row() {
-            Button(this.isSaving ? '保存中…' : (this.isNewCourse ? '添加课程' : '保存修改'))
-              .width('100%')
-              .height(AppTheme.TOUCH_MIN + 4)
-              .fontSize(AppTheme.FONT_BODY)
-              .fontColor(Color.White)
-              .backgroundColor($r('app.color.brand_primary'))
-              .borderRadius(AppTheme.RADIUS_MD)
-              .enabled(!this.isSaving)
-              .onClick((): void => {
+            HmButton({
+              labelText: this.isSaving ? '保存中…' : (this.isNewCourse ? '添加课程' : '保存修改'),
+              btnVariant: 'primary',
+              btnHeightValue: AppTheme.PRIMARY_BUTTON_HEIGHT,
+              btnEnabled: !this.isSaving,
+              onAction: (): void => {
                 this.save();
-              })
+              }
+            })
           }
           .width('100%')
           .padding({
-            left: AppTheme.SPACE_LG,
-            right: AppTheme.SPACE_LG,
-            top: AppTheme.SPACE_SM,
+            left: AppTheme.PAGE_HORIZONTAL,
+            right: AppTheme.PAGE_HORIZONTAL,
+            top: AppTheme.SPACE_MD,
             bottom: AppTheme.SPACE_LG
           })
-          .backgroundColor($r('app.color.bg_page'))
+          .backgroundColor($r('app.color.bg_card'))
+          .border({ width: { top: 1 }, color: $r('app.color.divider') })
         }
         .width('100%')
         .height('100%')
       }
     }
-    .title(this.isNewCourse ? '添加课程' : '编辑课程')
+    .title(this.isNewCourse ? '添加课程' : '编辑课程', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
     .onReady((context: NavDestinationContext): void => {
       this.editCourseId = (context.pathInfo.param as CourseEditParam).courseId;

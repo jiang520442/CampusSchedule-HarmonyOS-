@@ -22,6 +22,7 @@ import {
 import { SemesterConfig, createDefaultSemester } from '../domain/SemesterConfig';
 import { AppConstants } from '../common/AppConstants';
 import { CampusLoadingView, CampusErrorView } from '../components/StateViews';
+import { HmButton, HmChip, HmIcon, HmSectionTitle } from '../components/HmNative';
 
 const GRADE_FILTER_LABELS: string[] = ['全部', '优秀', '良好', '不及格', '未评定'];
 const GRADE_FILTER_LEVELS: string[] = [
@@ -35,6 +36,7 @@ const GRADE_FILTER_LEVELS: string[] = [
  */
 @Component
 export struct GradesPage {
+  @State pressedHeaderKey: string = ''
   navStack: NavPathStack = new NavPathStack();
 
   @State isLoading: boolean = true;
@@ -289,9 +291,9 @@ export struct GradesPage {
   YearPanel(section: GradeYearSection) {
     Column() {
       Row() {
-        Row() {
+        Row({ space: 6 }) {
           Text(section.yearLabel)
-            .fontSize(14)
+            .fontSize(AppTheme.FONT_BODY)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.sectionHasActive(section)
               ? $r('app.color.brand_primary')
@@ -301,58 +303,66 @@ export struct GradesPage {
             Text(`· ${this.activeTermShortLabel} · ${this.sectionSummaryText()}`)
               .fontSize(AppTheme.FONT_CAPTION)
               .fontColor($r('app.color.brand_primary'))
-              .opacity(0.75)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .margin({ left: 6 })
-              .layoutWeight(1)
           }
         }
         .layoutWeight(1)
         .alignItems(VerticalAlign.Center)
+        .margin({ right: AppTheme.SPACE_SM })
 
-        Text(this.expandedYear === section.yearLabel ? '收起 ▴' : '展开 ▾')
-          .fontSize(AppTheme.FONT_CAPTION)
-          .fontColor(this.sectionHasActive(section)
-            ? $r('app.color.brand_primary')
-            : $r('app.color.text_secondary'))
+        Row({ space: 4 }) {
+          Text(this.expandedYear === section.yearLabel ? '收起' : '展开')
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor(this.sectionHasActive(section)
+              ? $r('app.color.brand_primary')
+              : $r('app.color.text_secondary'))
+          HmIcon({
+            iconKind: 'right',
+            iconSizeValue: 13,
+            iconColorValue: this.sectionHasActive(section)
+              ? $r('app.color.brand_primary') : $r('app.color.text_secondary')
+          })
+        }
+        .alignItems(VerticalAlign.Center)
       }
       .width('100%')
-      .padding({ left: AppTheme.SPACE_MD, right: AppTheme.SPACE_MD, top: 7, bottom: 7 })
+      .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, top: 12, bottom: 12 })
       .alignItems(VerticalAlign.Center)
+      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.99 })
+      .backgroundColor(this.pressedHeaderKey === (section.yearLabel) ? ($r('app.color.bg_subtle')) : (Color.Transparent))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.pressedHeaderKey = section.yearLabel
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.pressedHeaderKey = ''
+      }
+    })
       .onClick((): void => {
         this.toggleYear(section.yearLabel);
       })
 
       if (this.expandedYear === section.yearLabel) {
+        Divider().color($r('app.color.divider')).margin({ left: 12, right: 12 })
         Scroll() {
-          Row({ space: 6 }) {
+          Row({ space: 8 }) {
             ForEach(section.terms, (term: GradeTermTab) => {
-              Text(term.grades.length === 0 ? `${term.shortLabel} · 暂无` : `${term.shortLabel} · ${term.grades.length}`)
-                .fontSize(12)
-                .fontWeight(term.key === this.selectedTermKey ? FontWeight.Medium : FontWeight.Normal)
-                .fontColor(term.key === this.selectedTermKey
-                  ? Color.White
-                  : $r('app.color.text_secondary'))
-                .backgroundColor(term.key === this.selectedTermKey
-                  ? $r('app.color.brand_primary')
-                  : $r('app.color.bg_card'))
-                .border({
-                  width: 1,
-                  color: term.key === this.selectedTermKey
-                    ? $r('app.color.brand_primary')
-                    : $r('app.color.divider')
-                })
-                .borderRadius(AppTheme.RADIUS_PILL)
-                .padding({ left: 12, right: 12, top: 5, bottom: 5 })
-                .maxLines(1)
-                .onClick((): void => {
+              HmChip({
+                labelText: term.grades.length === 0
+                  ? `${term.shortLabel} · 暂无` : `${term.shortLabel} · ${term.grades.length}`,
+                isSelected: term.key === this.selectedTermKey,
+                chipStyle: 'pill',
+                chipHeight: 32,
+                chipPaddingH: 12,
+                chipFontSize: AppTheme.FONT_CAPTION,
+                onAction: (): void => {
                   this.selectTerm(section, term);
-                })
+                }
+              })
             }, (term: GradeTermTab): string =>
               `term_${section.yearLabel}_${term.key}_${term.grades.length}_${term.key === this.selectedTermKey ? 1 : 0}`)
           }
-          .padding({ left: 6, right: 6, top: 3, bottom: 6 })
+          .padding({ left: 12, right: 12, top: 10, bottom: 12 })
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
@@ -360,46 +370,67 @@ export struct GradesPage {
       }
     }
     .width('100%')
-    .backgroundColor(this.sectionHasActive(section)
-      ? $r('app.color.brand_soft')
-      : $r('app.color.bg_card'))
-    .borderRadius(AppTheme.RADIUS_MD)
+    .clip(true)
+    .backgroundColor($r('app.color.bg_card'))
+    .borderRadius(AppTheme.RADIUS_LG)
     .border({
       width: 1,
       color: this.sectionHasActive(section)
-        ? $r('app.color.brand_primary')
-        : $r('app.color.divider')
+        ? $r('app.color.brand_primary') : $r('app.color.border_subtle')
     })
-    .margin({ bottom: 4 })
+    .margin({ bottom: 8 })
+  }
+
+  @Builder
+  StatTile(statLabel: string, statCount: number, dotColor: ResourceColor) {
+    Column({ space: 6 }) {
+      Row({ space: 5 }) {
+        Column()
+          .width(6)
+          .height(6)
+          .backgroundColor(dotColor)
+          .borderRadius(3)
+        Text(statLabel)
+          .fontSize(11)
+          .fontColor($r('app.color.text_secondary'))
+      }
+      .alignItems(VerticalAlign.Center)
+      Text(`${statCount}`)
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_primary'))
+    }
+    .layoutWeight(1)
+    .padding({ left: 8, right: 6, top: 10, bottom: 10 })
+    .alignItems(HorizontalAlign.Start)
+    .backgroundColor($r('app.color.bg_subtle'))
+    .borderRadius(AppTheme.RADIUS_MD)
   }
 
   @Builder
   SummaryCard() {
     Column() {
       Row() {
-        Column() {
+        Column({ space: 4 }) {
           Text('平均分')
-            .fontSize(12)
-            .fontColor(Color.White)
-            .opacity(0.86)
-          Row() {
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor($r('app.color.text_secondary'))
+          Row({ space: 4 }) {
             Text(this.averageText())
               .fontSize(38)
               .fontWeight(FontWeight.Bold)
-              .fontColor(Color.White)
+              .fontColor($r('app.color.brand_primary'))
             if (this.averageText() !== '--') {
               Text('分')
-                .fontSize(13)
-                .fontColor(Color.White)
-                .opacity(0.88)
-                .margin({ left: 4, bottom: 6 })
+                .fontSize(AppTheme.FONT_SMALL)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ bottom: 6 })
             }
           }
           .alignItems(VerticalAlign.Bottom)
           Text(this.activeTermLabel)
-            .fontSize(12)
-            .fontColor(Color.White)
-            .opacity(0.86)
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontColor($r('app.color.text_secondary'))
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .margin({ top: 2 })
@@ -407,109 +438,58 @@ export struct GradesPage {
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
 
-        Column() {
+        Column({ space: 8 }) {
           Text(`${this.activeTermGrades.length} 门课程`)
-            .fontSize(12)
+            .fontSize(AppTheme.FONT_CAPTION)
             .fontWeight(FontWeight.Medium)
-            .fontColor(Color.White)
-            .backgroundColor('#33FFFFFF')
+            .fontColor($r('app.color.brand_primary'))
+            .backgroundColor($r('app.color.brand_soft'))
             .borderRadius(AppTheme.RADIUS_PILL)
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
           Text(`总学分 ${this.totalCreditsText()}`)
-            .fontSize(12)
-            .fontColor(Color.White)
-            .opacity(0.88)
-            .margin({ top: 8 })
+            .fontSize(AppTheme.FONT_SMALL)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text_primary'))
         }
         .alignItems(HorizontalAlign.End)
       }
       .width('100%')
       .alignItems(VerticalAlign.Top)
 
-      Row() {
-        Column() {
-          Text(`${this.countLevel(GradeLevel.EXCELLENT)}`)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-          Text('优秀')
-            .fontSize(11)
-            .fontColor(Color.White)
-            .opacity(0.85)
-            .margin({ top: 2 })
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Center)
+      Divider()
+        .color($r('app.color.divider'))
+        .margin({ top: 16, bottom: 14 })
 
-        Column() {
-          Text(`${this.countLevel(GradeLevel.GOOD)}`)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-          Text('良好')
-            .fontSize(11)
-            .fontColor(Color.White)
-            .opacity(0.85)
-            .margin({ top: 2 })
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Center)
-
-        Column() {
-          Text(`${this.countLevel(GradeLevel.FAIL)}`)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-          Text('不及格')
-            .fontSize(11)
-            .fontColor(Color.White)
-            .opacity(0.85)
-            .margin({ top: 2 })
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Center)
-
-        Column() {
-          Text(`${this.countLevel(GradeLevel.UNKNOWN)}`)
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
-          Text('未评定')
-            .fontSize(11)
-            .fontColor(Color.White)
-            .opacity(0.85)
-            .margin({ top: 2 })
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Center)
+      Row({ space: 8 }) {
+        this.StatTile('优秀', this.countLevel(GradeLevel.EXCELLENT), $r('app.color.brand_primary'))
+        this.StatTile('良好', this.countLevel(GradeLevel.GOOD), $r('app.color.success'))
+        this.StatTile('不及格', this.countLevel(GradeLevel.FAIL), $r('app.color.danger'))
+        this.StatTile('未评定', this.countLevel(GradeLevel.UNKNOWN), $r('app.color.text_tertiary'))
       }
       .width('100%')
-      .margin({ top: 14 })
     }
     .width('100%')
-    .padding({ left: 20, right: 20, top: 18, bottom: 18 })
-    .backgroundColor($r('app.color.brand_primary'))
-    .borderRadius(22)
+    .padding(18)
+    .backgroundColor($r('app.color.bg_card'))
+    .borderRadius(AppTheme.RADIUS_XL)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   FilterBar() {
     Row({ space: 6 }) {
       ForEach(GRADE_FILTER_LABELS, (filterLabel: string, filterPos: number) => {
-        Text(filterLabel)
-          .fontSize(12)
-          .fontWeight(this.filterIndex === filterPos ? FontWeight.Medium : FontWeight.Normal)
-          .fontColor(this.filterIndex === filterPos
-            ? Color.White
-            : $r('app.color.text_secondary'))
-          .backgroundColor(this.filterIndex === filterPos
-            ? $r('app.color.brand_primary')
-            : $r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_PILL)
-          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-          .onClick((): void => {
+        HmChip({
+          labelText: filterLabel,
+          isSelected: this.filterIndex === filterPos,
+          chipStyle: 'pill',
+          chipHeight: 32,
+          chipPaddingH: 11,
+          chipFontSize: AppTheme.FONT_CAPTION,
+          onAction: (): void => {
             this.applyFilter(filterPos);
-          })
+          }
+        })
       }, (filterLabel: string, filterPos: number): string =>
         `gf_${filterPos}_${this.filterIndex === filterPos ? 1 : 0}`)
     }
@@ -527,14 +507,14 @@ export struct GradesPage {
           .maxLines(1)
       }
       .width(58)
-      .height(52)
+      .height(56)
       .justifyContent(FlexAlign.Center)
       .backgroundColor(this.levelBgOf(this.levelOf(item)))
-      .borderRadius(16)
+      .borderRadius(14)
 
       Column() {
         Text(item.courseName)
-          .fontSize(15)
+          .fontSize(AppTheme.FONT_BODY)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.text_primary'))
           .maxLines(2)
@@ -556,7 +536,7 @@ export struct GradesPage {
               Text(this.sourceOf(item))
                 .fontSize(11)
                 .fontColor($r('app.color.warning'))
-                .backgroundColor($r('app.color.bg_subtle'))
+                .backgroundColor($r('app.color.warning_soft'))
                 .borderRadius(6)
                 .padding({ left: 6, right: 6, top: 2, bottom: 2 })
             }
@@ -571,7 +551,7 @@ export struct GradesPage {
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
-          .margin({ top: 5 })
+          .margin({ top: 6 })
         }
 
         if (this.attemptNoteOf(item).length > 0) {
@@ -601,75 +581,91 @@ export struct GradesPage {
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 13, bottom: 13 })
+    .padding({ left: 14, right: 14, top: 14, bottom: 14 })
     .alignItems(VerticalAlign.Center)
     .backgroundColor($r('app.color.bg_card'))
-    .borderRadius(18)
-    .border({ width: 1, color: $r('app.color.divider') })
+    .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   EmptyTermCard() {
-    Column() {
+    Column({ space: 6 }) {
+      Column() {
+        HmIcon({
+          iconKind: 'grades',
+          iconSizeValue: 26,
+          iconColorValue: $r('app.color.brand_primary')
+        })
+      }
+      .width(52)
+      .height(52)
+      .borderRadius(26)
+      .backgroundColor($r('app.color.brand_soft'))
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .margin({ bottom: AppTheme.SPACE_SM })
+
       Text('学期成绩')
-        .fontSize(12)
-        .fontColor(Color.White)
-        .opacity(0.86)
+        .fontSize(AppTheme.FONT_CAPTION)
+        .fontColor($r('app.color.text_tertiary'))
         .width('100%')
       Text(this.activeTermLabel)
-        .fontSize(21)
+        .fontSize(20)
         .fontWeight(FontWeight.Bold)
-        .fontColor(Color.White)
+        .fontColor($r('app.color.text_primary'))
         .width('100%')
-        .margin({ top: 6 })
+        .margin({ top: 2 })
       Text(this.emptyTermTitle())
-        .fontSize(16)
+        .fontSize(AppTheme.FONT_BODY)
         .fontWeight(FontWeight.Medium)
-        .fontColor(Color.White)
+        .fontColor($r('app.color.brand_primary'))
         .width('100%')
-        .margin({ top: 12 })
+        .margin({ top: 8 })
       Text(this.emptyTermDesc())
-        .fontSize(12)
-        .fontColor(Color.White)
-        .opacity(0.9)
-        .lineHeight(18)
+        .fontSize(AppTheme.FONT_SMALL)
+        .fontColor($r('app.color.text_secondary'))
+        .lineHeight(20)
         .width('100%')
-        .margin({ top: 6 })
+        .margin({ top: 2 })
       if (this.gradeList.length === 0 || this.activeTermIsCurrent) {
-        Button('去导入成绩')
-          .height(38)
-          .fontSize(13)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.brand_primary'))
-          .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(AppTheme.RADIUS_PILL)
-          .padding({ left: 18, right: 18 })
-          .margin({ top: 14 })
-          .onClick((): void => {
-            this.openImport();
+        Row() {
+          HmButton({
+            labelText: '去导入成绩',
+            btnVariant: 'primary',
+            leadingIcon: 'plus',
+            fullWidth: false,
+            onAction: (): void => {
+              this.openImport();
+            }
           })
+        }
+        .width('100%')
+        .margin({ top: AppTheme.SPACE_MD })
       }
     }
     .width('100%')
-    .padding({ left: 20, right: 20, top: 20, bottom: 20 })
-    .backgroundColor($r('app.color.brand_primary'))
-    .borderRadius(22)
+    .padding(20)
+    .backgroundColor($r('app.color.bg_card'))
+    .borderRadius(AppTheme.RADIUS_XL)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
     .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
   GradeContent() {
     Column({ space: AppTheme.SPACE_MD }) {
-      Text(`各学期成绩 · ${this.totalTermCount} 个学期 · ${this.gradeList.length} 条成绩`)
-        .fontSize(AppTheme.FONT_CAPTION)
-        .fontColor($r('app.color.text_tertiary'))
-        .width('100%')
+      HmSectionTitle({
+        sectionTitle: '各学期成绩',
+        sectionHint: `${this.totalTermCount} 个学期 · ${this.gradeList.length} 条成绩`
+      })
+        .margin({ bottom: -4 })
 
       Column() {
         ForEach(this.yearSections, (section: GradeYearSection) => {
           this.YearPanel(section)
         }, (section: GradeYearSection): string =>
-          `ys_${section.yearLabel}_${section.terms.map((term: GradeTermTab): string =>
+          `ys_${section.yearLabel}_${this.expandedYear === section.yearLabel ? 1 : 0}_${this.selectedTermKey}_${section.terms.map((term: GradeTermTab): string =>
             `${term.key}:${term.grades.length}`).join(',')}`)
       }
       .width('100%')
@@ -683,10 +679,12 @@ export struct GradesPage {
           Text(`「${GRADE_FILTER_LABELS[this.filterIndex]}」分类下暂无成绩`)
             .fontSize(AppTheme.FONT_SMALL)
             .fontColor($r('app.color.text_secondary'))
+            .textAlign(TextAlign.Center)
             .width('100%')
-            .padding(AppTheme.SPACE_LG)
+            .padding(AppTheme.SPACE_XL)
             .backgroundColor($r('app.color.bg_card'))
             .borderRadius(AppTheme.RADIUS_LG)
+            .border({ width: 1, color: $r('app.color.border_subtle') })
         } else {
           Column({ space: 10 }) {
             ForEach(this.filteredGrades, (item: GradeRecord) => {
@@ -700,9 +698,13 @@ export struct GradesPage {
 
       Text('等级规则：百分制 < 60 不及格，60–79 良好，80–100 优秀；五级制“优秀”计优秀，“良好 / 中等 / 及格 / 合格 / 通过”计良好。同一门课有补考/重修成绩时取最高一次作为有效成绩，并保留初修与补考/重修记录；平均分只统计百分制有效成绩，有学分时按学分加权。')
         .fontSize(AppTheme.FONT_CAPTION)
-        .fontColor($r('app.color.text_tertiary'))
-        .lineHeight(17)
+        .fontColor($r('app.color.text_secondary'))
+        .lineHeight(19)
         .width('100%')
+        .padding(AppTheme.SPACE_MD)
+        .backgroundColor($r('app.color.bg_grouped'))
+        .borderRadius(AppTheme.RADIUS_MD)
+        .margin({ top: AppTheme.SPACE_SM })
     }
     .width('100%')
   }
@@ -725,7 +727,12 @@ export struct GradesPage {
             this.GradeContent()
           }
           .width('100%')
-          .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, top: AppTheme.SPACE_SM, bottom: AppTheme.SPACE_XL })
+          .padding({
+            left: AppTheme.PAGE_HORIZONTAL,
+            right: AppTheme.PAGE_HORIZONTAL,
+            top: AppTheme.SPACE_MD,
+            bottom: AppTheme.SPACE_XL
+          })
         }
         .width('100%')
         .height('100%')
@@ -733,7 +740,7 @@ export struct GradesPage {
         .scrollBar(BarState.Off)
       }
     }
-    .title('成绩')
+    .title('成绩', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
     .onShown((): void => {
       this.loadGrades();

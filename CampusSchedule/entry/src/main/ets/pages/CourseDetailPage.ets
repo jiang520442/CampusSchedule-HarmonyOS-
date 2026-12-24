@@ -1,11 +1,12 @@
 import { AppContainer } from '../common/AppContainer';
 import { AppConstants } from '../common/AppConstants';
-import { AppTheme } from '../common/AppTheme';
+import { AppTheme, courseDeepInk, courseSoftTint } from '../common/AppTheme';
 import { RouteNames, CourseDetailParam, CourseEditParam } from '../common/RouteNames';
 import { CourseInfo, createEmptyCourse } from '../domain/CourseInfo';
 import { scheduleSummary, periodRangeLabel, weekRangeLabel, dayLabel } from '../domain/CourseFormatter';
 import { courseTimeRangeText } from '../domain/ScheduleLayout';
 import { CampusLoadingView, CampusErrorView } from '../components/StateViews';
+import { HmButton } from '../components/HmNative';
 import { ReminderService } from '../common/ReminderService';
 import { AppLogger } from '../common/AppLogger';
 
@@ -91,21 +92,29 @@ export struct CourseDetailPage {
   }
 
   @Builder
-  InfoRow(rowLabel: string, rowContent: string) {
-    Row() {
-      Text(rowLabel)
-        .fontSize(AppTheme.FONT_SMALL)
-        .fontColor($r('app.color.text_secondary'))
-        .width(72)
-      Text(rowContent.length > 0 ? rowContent : '未填写')
-        .fontSize(AppTheme.FONT_BODY)
-        .fontColor(rowContent.length > 0 ? $r('app.color.text_primary') : $r('app.color.text_tertiary'))
-        .layoutWeight(1)
-        .textAlign(TextAlign.End)
+  InfoRow(rowLabel: string, rowContent: string, showDivider: boolean) {
+    Column() {
+      Row() {
+        Text(rowLabel)
+          .fontSize(AppTheme.FONT_BODY)
+          .fontColor($r('app.color.text_secondary'))
+          .width(80)
+        Text(rowContent.length > 0 ? rowContent : '未填写')
+          .fontSize(AppTheme.FONT_BODY)
+          .fontColor(rowContent.length > 0 ? $r('app.color.text_primary') : $r('app.color.text_tertiary'))
+          .layoutWeight(1)
+          .textAlign(TextAlign.End)
+      }
+      .width('100%')
+      .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG, top: 15, bottom: 15 })
+      .alignItems(VerticalAlign.Top)
+      if (showDivider) {
+        Divider()
+          .color($r('app.color.divider'))
+          .margin({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
+      }
     }
     .width('100%')
-    .padding({ top: AppTheme.SPACE_MD, bottom: AppTheme.SPACE_MD })
-    .alignItems(VerticalAlign.Top)
   }
 
   build() {
@@ -121,84 +130,101 @@ export struct CourseDetailPage {
           }
         })
       } else {
-        Scroll() {
-          Column({ space: AppTheme.SPACE_MD }) {
-            Column({ space: AppTheme.SPACE_SM }) {
-              Text(this.detailCourse.courseName)
-                .fontSize(AppTheme.FONT_HEADLINE)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(Color.White)
-                .width('100%')
-              Text(scheduleSummary(this.detailCourse))
-                .fontSize(AppTheme.FONT_SMALL)
-                .fontColor(Color.White)
-                .opacity(0.92)
-                .width('100%')
-            }
-            .width('100%')
-            .padding(AppTheme.SPACE_LG + 2)
-            .backgroundColor(this.detailCourse.colorHex)
-            .borderRadius(AppTheme.RADIUS_LG)
-            .alignItems(HorizontalAlign.Start)
+        Column() {
+          Scroll() {
+            Column({ space: AppTheme.SPACE_LG }) {
+              // 浅色课程头卡：保留课程色识别，同时与白色主体协调
+              Row() {
+                Column()
+                  .width(4)
+                  .height(52)
+                  .backgroundColor(this.detailCourse.colorHex)
+                  .borderRadius(2)
 
-            Column() {
-              this.InfoRow('课程名称', this.detailCourse.courseName)
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('任课教师', this.detailCourse.teacherName)
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('上课地点', this.detailCourse.locationName)
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('星期', dayLabel(this.detailCourse.dayOfWeek))
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('节次', periodRangeLabel(this.detailCourse))
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('时间', courseTimeRangeText(this.detailCourse))
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('周次', weekRangeLabel(this.detailCourse))
-              Divider().color($r('app.color.divider'))
-              this.InfoRow('备注', this.detailCourse.remarkText)
-            }
-            .width('100%')
-            .padding({ left: AppTheme.SPACE_LG, right: AppTheme.SPACE_LG })
-            .backgroundColor($r('app.color.bg_card'))
-            .borderRadius(AppTheme.RADIUS_LG)
-
-            Row({ space: AppTheme.SPACE_MD }) {
-              Button('编辑课程')
+                Column({ space: 6 }) {
+                  Text(this.detailCourse.courseName)
+                    .fontSize(AppTheme.FONT_HEADLINE)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.text_primary'))
+                    .width('100%')
+                  Text(scheduleSummary(this.detailCourse))
+                    .fontSize(AppTheme.FONT_SMALL)
+                    .fontColor(courseDeepInk(this.detailCourse.colorHex))
+                    .width('100%')
+                }
                 .layoutWeight(1)
-                .height(AppTheme.TOUCH_MIN)
-                .fontSize(AppTheme.FONT_BODY)
-                .fontColor(Color.White)
-                .backgroundColor($r('app.color.brand_primary'))
-                .borderRadius(AppTheme.RADIUS_MD)
-                .onClick((): void => {
-                  this.openEdit();
-                })
+                .margin({ left: AppTheme.SPACE_MD })
+                .alignItems(HorizontalAlign.Start)
+              }
+              .width('100%')
+              .padding(AppTheme.SPACE_LG + 2)
+              .backgroundColor(courseSoftTint(this.detailCourse.colorHex, 0.12))
+              .borderRadius(AppTheme.RADIUS_XL)
+              .alignItems(VerticalAlign.Center)
 
-              Button('删除')
-                .width(96)
-                .height(AppTheme.TOUCH_MIN)
-                .fontSize(AppTheme.FONT_BODY)
-                .fontColor($r('app.color.danger'))
-                .backgroundColor($r('app.color.bg_card'))
-                .borderRadius(AppTheme.RADIUS_MD)
-                .onClick((): void => {
-                  this.confirmDelete();
-                })
+              Column() {
+                this.InfoRow('课程名称', this.detailCourse.courseName, true)
+                this.InfoRow('任课教师', this.detailCourse.teacherName, true)
+                this.InfoRow('上课地点', this.detailCourse.locationName, true)
+                this.InfoRow('星期', dayLabel(this.detailCourse.dayOfWeek), true)
+                this.InfoRow('节次', periodRangeLabel(this.detailCourse), true)
+                this.InfoRow('时间', courseTimeRangeText(this.detailCourse), true)
+                this.InfoRow('周次', weekRangeLabel(this.detailCourse), true)
+                this.InfoRow('备注', this.detailCourse.remarkText, false)
+              }
+              .width('100%')
+              .backgroundColor($r('app.color.bg_card'))
+              .borderRadius(AppTheme.RADIUS_LG)
+              .border({ width: 1, color: $r('app.color.border_subtle') })
+              .clip(true)
             }
             .width('100%')
-            .margin({ top: AppTheme.SPACE_SM })
+            .padding(AppTheme.PAGE_HORIZONTAL)
+          }
+          .layoutWeight(1)
+          .width('100%')
+          .align(Alignment.TopStart)
+          .scrollBar(BarState.Off)
+
+          // 底部固定操作栏
+          Row({ space: AppTheme.SPACE_MD }) {
+            HmButton({
+              labelText: '编辑课程',
+              btnVariant: 'primary',
+              leadingIcon: 'edit',
+              onAction: (): void => {
+                this.openEdit();
+              }
+            })
+              .layoutWeight(1)
+
+            Row() {
+              HmButton({
+                labelText: '删除',
+                btnVariant: 'dangerOutline',
+                fullWidth: true,
+                onAction: (): void => {
+                  this.confirmDelete();
+                }
+              })
+            }
+            .width(104)
           }
           .width('100%')
-          .padding(AppTheme.SPACE_LG)
+          .padding({
+            left: AppTheme.PAGE_HORIZONTAL,
+            right: AppTheme.PAGE_HORIZONTAL,
+            top: AppTheme.SPACE_MD,
+            bottom: AppTheme.SPACE_LG
+          })
+          .backgroundColor($r('app.color.bg_card'))
+          .border({ width: { top: 1 }, color: $r('app.color.divider') })
         }
         .width('100%')
         .height('100%')
-        .align(Alignment.TopStart)
-        .scrollBar(BarState.Off)
       }
     }
-    .title('课程详情')
+    .title('课程详情', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
     .onReady((context: NavDestinationContext): void => {
       this.courseIdValue = (context.pathInfo.param as CourseDetailParam).courseId;

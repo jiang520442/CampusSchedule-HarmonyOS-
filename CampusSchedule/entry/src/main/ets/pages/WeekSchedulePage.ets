@@ -1,6 +1,6 @@
 import { AppContainer } from '../common/AppContainer';
 import { AppConstants, PeriodSlot } from '../common/AppConstants';
-import { AppTheme } from '../common/AppTheme';
+import { AppTheme, courseDeepInk, courseSoftTint } from '../common/AppTheme';
 import { RouteNames, CourseDetailParam, CourseEditParam, TaskCenterParam, EmptyRouteParam } from '../common/RouteNames';
 import { CourseInfo } from '../domain/CourseInfo';
 import { SemesterConfig, createDefaultSemester } from '../domain/SemesterConfig';
@@ -11,6 +11,7 @@ import {
 } from '../domain/ScheduleRules';
 import { buildDaySlots, DaySlotItem, periodTimeLabel } from '../domain/ScheduleLayout';
 import { CampusLoadingView, CampusErrorView } from '../components/StateViews';
+import { HmFabButton, HmIcon } from '../components/HmNative';
 import { ReminderService } from '../common/ReminderService';
 import { AppLogger } from '../common/AppLogger';
 
@@ -27,6 +28,8 @@ const MS_PER_DAY: number = 24 * 60 * 60 * 1000;
  */
 @Component
 export struct WeekSchedulePage {
+  @State topBarPressKey: string = ''
+  @State pressedCourseKey: string = ''
   navStack: NavPathStack = new NavPathStack();
 
   @State courseList: CourseInfo[] = [];
@@ -154,10 +157,12 @@ export struct WeekSchedulePage {
   @Builder
   TopBar() {
     Row() {
-      Column({ space: 2 }) {
+      Column({ space: 3 }) {
         Text(this.semesterConf.semesterName)
           .fontSize(AppTheme.FONT_CAPTION)
           .fontColor($r('app.color.text_secondary'))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         Row({ space: AppTheme.SPACE_SM }) {
           Text(`第 ${this.currentWeek} 周`)
             .fontSize(AppTheme.FONT_HEADLINE)
@@ -165,69 +170,111 @@ export struct WeekSchedulePage {
             .fontColor($r('app.color.text_primary'))
           if (this.isCurrentWeek) {
             Text('本周')
-              .fontSize(10)
+              .fontSize(AppTheme.FONT_MICRO)
+              .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.brand_primary'))
               .backgroundColor($r('app.color.brand_soft'))
               .borderRadius(AppTheme.RADIUS_PILL)
-              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .padding({ left: 8, right: 8, top: 3, bottom: 3 })
           }
         }
         .alignItems(VerticalAlign.Center)
       }
       .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .margin({ right: AppTheme.SPACE_SM })
 
-      Blank()
-
-      Row({ space: 6 }) {
+      // 原生胶囊分段周次切换器：上一周 / 回到本周 / 下一周
+      Row({ space: 0 }) {
         Button() {
-          Text('‹')
-            .fontSize(20)
-            .fontColor($r('app.color.text_primary'))
+          HmIcon({
+            iconKind: 'left',
+            iconSizeValue: 16,
+            iconColorValue: this.currentWeek > 1
+              ? $r('app.color.brand_primary') : $r('app.color.text_tertiary')
+          })
         }
         .type(ButtonType.Circle)
-        .width(34)
-        .height(34)
-        .backgroundColor($r('app.color.bg_subtle'))
+        .width(32)
+        .height(32)
+        .padding(0)
+        .backgroundColor(Color.Transparent)
+        .enabled(this.currentWeek > 1)
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.88 })
+        .backgroundColor(this.topBarPressKey === ('prev') ? ($r('app.color.bg_pressed_neutral')) : (Color.Transparent))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.topBarPressKey = 'prev'
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.topBarPressKey = ''
+      }
+    })
         .onClick((): void => {
           this.shiftWeek(-1);
         })
 
-        Button() {
-          Text('今天')
-            .fontSize(AppTheme.FONT_SMALL)
-            .fontColor($r('app.color.text_primary'))
-        }
-        .type(ButtonType.Capsule)
-        .height(34)
-        .padding({ left: AppTheme.SPACE_MD, right: AppTheme.SPACE_MD })
-        .backgroundColor($r('app.color.bg_subtle'))
-        .onClick((): void => {
-          this.goCurrentWeek();
-        })
+        Text('今天')
+          .fontSize(AppTheme.FONT_SMALL)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.brand_primary'))
+          .textAlign(TextAlign.Center)
+          .height(32)
+          .padding({ left: 10, right: 10 })
+          .borderRadius(AppTheme.RADIUS_PILL)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.94 })
+          .backgroundColor(this.topBarPressKey === ('today') ? ($r('app.color.bg_pressed_neutral')) : (Color.Transparent))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.topBarPressKey = 'today'
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.topBarPressKey = ''
+      }
+    })
+          .onClick((): void => {
+            this.goCurrentWeek();
+          })
 
         Button() {
-          Text('›')
-            .fontSize(20)
-            .fontColor($r('app.color.text_primary'))
+          HmIcon({
+            iconKind: 'right',
+            iconSizeValue: 16,
+            iconColorValue: this.currentWeek < this.semesterConf.totalWeeks
+              ? $r('app.color.brand_primary') : $r('app.color.text_tertiary')
+          })
         }
         .type(ButtonType.Circle)
-        .width(34)
-        .height(34)
-        .backgroundColor($r('app.color.bg_subtle'))
+        .width(32)
+        .height(32)
+        .padding(0)
+        .backgroundColor(Color.Transparent)
+        .enabled(this.currentWeek < this.semesterConf.totalWeeks)
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.88 })
+        .backgroundColor(this.topBarPressKey === ('next') ? ($r('app.color.bg_pressed_neutral')) : (Color.Transparent))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.topBarPressKey = 'next'
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.topBarPressKey = ''
+      }
+    })
         .onClick((): void => {
           this.shiftWeek(1);
         })
       }
+      .height(36)
       .alignItems(VerticalAlign.Center)
+      .backgroundColor($r('app.color.bg_subtle'))
+      .borderRadius(AppTheme.RADIUS_PILL)
     }
     .width('100%')
     .alignItems(VerticalAlign.Center)
     .padding({
-      left: AppTheme.SPACE_LG,
-      right: AppTheme.SPACE_LG,
+      left: AppTheme.PAGE_HORIZONTAL,
+      right: AppTheme.PAGE_HORIZONTAL,
       top: AppTheme.SPACE_MD,
       bottom: AppTheme.SPACE_SM
     })
+    .backgroundColor($r('app.color.bg_page'))
   }
 
   @Builder
@@ -235,46 +282,55 @@ export struct WeekSchedulePage {
     Row() {
       Column() {
         Text('节次')
-          .fontSize(10)
+          .fontSize(AppTheme.FONT_MICRO)
           .fontColor($r('app.color.text_tertiary'))
       }
       .width(AppTheme.TIME_COLUMN_WIDTH)
       .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
 
       ForEach(this.weekDayDates, (dateText: string, dayOffset: number) => {
-        Column({ space: 2 }) {
-          Text(AppConstants.WEEKDAY_LABELS[dayOffset])
-            .fontSize(AppTheme.FONT_SMALL)
-            .fontWeight(this.isTodayColumn(dayOffset + 1) ? FontWeight.Bold : FontWeight.Normal)
+        Column({ space: 3 }) {
+          Text(AppConstants.WEEKDAY_FULL_LABELS[dayOffset])
+            .fontSize(AppTheme.FONT_CAPTION)
+            .fontWeight(this.isTodayColumn(dayOffset + 1) ? FontWeight.Medium : FontWeight.Normal)
             .fontColor(this.isTodayColumn(dayOffset + 1)
               ? $r('app.color.brand_primary')
               : $r('app.color.text_primary'))
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .backgroundColor(this.isTodayColumn(dayOffset + 1)
+              ? $r('app.color.brand_soft') : Color.Transparent)
+            .borderRadius(AppTheme.RADIUS_PILL)
           Text(dateText)
-            .fontSize(9)
-            .fontColor($r('app.color.text_tertiary'))
+            .fontSize(10)
+            .fontColor(this.isTodayColumn(dayOffset + 1)
+              ? $r('app.color.brand_primary') : $r('app.color.text_tertiary'))
         }
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-      }, (dateText: string, dayOffset: number): string => `h_${dayOffset}_${dateText}`)
+      }, (dateText: string, dayOffset: number): string =>
+        `h_${dayOffset}_${dateText}_${this.isTodayColumn(dayOffset + 1) ? 1 : 0}`)
     }
     .width('100%')
     .height(AppTheme.GRID_HEADER_HEIGHT)
     .alignItems(VerticalAlign.Center)
-    .padding({ left: 4, right: 4 })
+    .padding({ left: 6, right: 6 })
+    .backgroundColor($r('app.color.bg_page'))
+    .border({ width: { bottom: 1 }, color: $r('app.color.divider') })
   }
 
   @Builder
   TimeColumn() {
     Column() {
       ForEach(AppConstants.DEFAULT_PERIODS, (slot: PeriodSlot) => {
-        Column({ space: 1 }) {
+        Column({ space: 2 }) {
           Text(`${slot.periodIndex}`)
             .fontSize(AppTheme.FONT_SMALL)
             .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.text_secondary'))
           Text(periodTimeLabel(slot.periodIndex))
-            .fontSize(8)
+            .fontSize(9)
             .fontColor($r('app.color.text_tertiary'))
         }
         .width('100%')
@@ -299,101 +355,113 @@ export struct WeekSchedulePage {
                 .width('100%')
                 .height(slotItem.slotSpan * AppTheme.GRID_ROW_HEIGHT)
             } else {
-              Column({ space: 1 }) {
-                Text(slotItem.courseName)
-                  .fontSize(10)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(Color.White)
-                  .maxLines(4)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .width('100%')
-                if (slotItem.locationName.length > 0) {
-                  Text(slotItem.locationName)
-                    .fontSize(8)
-                    .fontColor(Color.White)
-                    .opacity(0.9)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .width('100%')
+              // 外层严格占满 slotSpan 行高，内层卡片留底部缝隙，保证跨列节次线对齐
+              Column() {
+                Row() {
+                  Column()
+                    .width(3)
+                    .height('100%')
+                    .backgroundColor(slotItem.colorHex)
+
+                  Column({ space: 3 }) {
+                    Text(slotItem.courseName)
+                      .fontSize(11)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor($r('app.color.text_primary'))
+                      .lineHeight(15)
+                      .maxLines(4)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .width('100%')
+                    if (slotItem.locationName.length > 0) {
+                      Text(slotItem.locationName)
+                        .fontSize(9)
+                        .fontColor(courseDeepInk(slotItem.colorHex))
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .width('100%')
+                    }
+                  }
+                  .layoutWeight(1)
+                  .height('100%')
+                  .padding({ left: 5, right: 3, top: 4, bottom: 4 })
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(HorizontalAlign.Start)
                 }
+                .width('100%')
+                .height('100%')
+                .clip(true)
+                .backgroundColor(courseSoftTint(slotItem.colorHex, 0.15))
+                .borderRadius(AppTheme.RADIUS_MD)
+                .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
+                .backgroundColor(this.pressedCourseKey === (`card_${slotItem.slotKey}`) ? (courseSoftTint(slotItem.colorHex, 0.28)) : (courseSoftTint(slotItem.colorHex, 0.15)))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.pressedCourseKey = `card_${slotItem.slotKey}`
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.pressedCourseKey = ''
+      }
+    })
+                .onClick((): void => {
+                  this.openCourseDetail(slotItem.courseId);
+                })
               }
               .width('100%')
-              .height(slotItem.slotSpan * AppTheme.GRID_ROW_HEIGHT - AppTheme.CELL_GAP)
-              .padding(3)
-              .backgroundColor(slotItem.colorHex)
-              .borderRadius(AppTheme.RADIUS_SM)
-              .alignItems(HorizontalAlign.Start)
-              .justifyContent(FlexAlign.Center)
-              .onClick((): void => {
-                this.openCourseDetail(slotItem.courseId);
-              })
+              .height(slotItem.slotSpan * AppTheme.GRID_ROW_HEIGHT)
+              .padding({ left: 2, right: 2, bottom: AppTheme.CELL_GAP })
             }
-          }, (slotItem: DaySlotItem): string => slotItem.slotKey)
+          }, (slotItem: DaySlotItem): string => `${slotItem.slotKey}_${slotItem.colorHex}`)
         }
         .layoutWeight(1)
-        .padding({ left: 2, right: 2 })
+        .backgroundColor(this.isTodayColumn(dayIndex + 1)
+          ? $r('app.color.today_column_bg') : Color.Transparent)
       }, (slots: DaySlotItem[], dayIndex: number): string =>
-        `d_${dayIndex}_${slots.map((slotItem: DaySlotItem): string => slotItem.slotKey).join('|')}`)
+        `d_${dayIndex}_${this.isTodayColumn(dayIndex + 1) ? 1 : 0}_${slots.map((slotItem: DaySlotItem): string =>
+          `${slotItem.slotKey}_${slotItem.colorHex}`).join('|')}`)
     }
     .width('100%')
     .alignItems(VerticalAlign.Top)
-    .padding({ left: 4, right: 4 })
+    .padding({ left: 6, right: 6, top: 4, bottom: 12 })
+  }
+
+  @Builder
+  BottomNavCell(iconKind: string, labelText: string, isActive: boolean, targetKind: string) {
+    Column({ space: 3 }) {
+      HmIcon({
+        iconKind: iconKind,
+        iconSizeValue: 22,
+        iconColorValue: isActive ? $r('app.color.brand_primary') : $r('app.color.text_secondary')
+      })
+      Text(labelText)
+        .fontSize(AppTheme.FONT_MICRO)
+        .fontWeight(isActive ? FontWeight.Medium : FontWeight.Normal)
+        .fontColor(isActive ? $r('app.color.brand_primary') : $r('app.color.text_secondary'))
+    }
+    .layoutWeight(1)
+    .height(AppTheme.NAV_BOTTOM_HEIGHT)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
+    .onClick((): void => {
+      if (targetKind === 'tasks') {
+        this.openTaskCenter();
+      } else if (targetKind === 'grades') {
+        this.openGrades();
+      } else if (targetKind === 'settings') {
+        this.openSettings();
+      }
+    })
   }
 
   @Builder
   BottomBar() {
     Row() {
-      Column({ space: 2 }) {
-        Text('课表')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.brand_primary'))
-        Text('●')
-          .fontSize(6)
-          .fontColor($r('app.color.brand_primary'))
-      }
-      .layoutWeight(1)
-      .height(AppTheme.TOUCH_MIN)
-      .justifyContent(FlexAlign.Center)
-
-      Column({ space: 2 }) {
-        Text('作业')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-      }
-      .layoutWeight(1)
-      .height(AppTheme.TOUCH_MIN)
-      .justifyContent(FlexAlign.Center)
-      .onClick((): void => {
-        this.openTaskCenter();
-      })
-
-      Column({ space: 2 }) {
-        Text('成绩')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-      }
-      .layoutWeight(1)
-      .height(AppTheme.TOUCH_MIN)
-      .justifyContent(FlexAlign.Center)
-      .onClick((): void => {
-        this.openGrades();
-      })
-
-      Column({ space: 2 }) {
-        Text('设置')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-      }
-      .layoutWeight(1)
-      .height(AppTheme.TOUCH_MIN)
-      .justifyContent(FlexAlign.Center)
-      .onClick((): void => {
-        this.openSettings();
-      })
+      this.BottomNavCell('calendar', '课表', true, 'week')
+      this.BottomNavCell('tasks', '作业', false, 'tasks')
+      this.BottomNavCell('grades', '成绩', false, 'grades')
+      this.BottomNavCell('settings', '设置', false, 'settings')
     }
     .width('100%')
-    .height(56)
+    .height(AppTheme.NAV_BOTTOM_HEIGHT)
     .backgroundColor($r('app.color.bg_card'))
     .border({ width: { top: 1 }, color: $r('app.color.divider') })
   }
@@ -427,25 +495,32 @@ export struct WeekSchedulePage {
             Column() {
               if (this.courseList.length === 0) {
                 Row({ space: AppTheme.SPACE_SM }) {
+                  HmIcon({
+                    iconKind: 'calendar_plus',
+                    iconSizeValue: 18,
+                    iconColorValue: $r('app.color.brand_primary')
+                  })
                   Text('还没有课程')
                     .fontSize(AppTheme.FONT_SMALL)
-                    .fontColor($r('app.color.text_secondary'))
+                    .fontColor($r('app.color.text_primary'))
+                    .fontWeight(FontWeight.Medium)
                   Text('点右下角 + 添加第一门课')
                     .fontSize(AppTheme.FONT_SMALL)
                     .fontColor($r('app.color.brand_primary'))
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.End)
                 }
                 .width('100%')
-                .padding(AppTheme.SPACE_MD)
+                .padding({ left: AppTheme.SPACE_MD, right: AppTheme.SPACE_MD, top: 10, bottom: 10 })
                 .backgroundColor($r('app.color.brand_soft'))
                 .borderRadius(AppTheme.RADIUS_MD)
-                .justifyContent(FlexAlign.Center)
-                .margin({ bottom: AppTheme.SPACE_SM })
+                .alignItems(VerticalAlign.Center)
+                .margin({ left: 6, right: 6, top: 10, bottom: 4 })
               }
 
               this.ScheduleGrid()
             }
             .width('100%')
-            .padding({ left: AppTheme.SPACE_SM, right: AppTheme.SPACE_SM })
           }
           .layoutWeight(1)
           .width('100%')
@@ -458,41 +533,25 @@ export struct WeekSchedulePage {
       .width('100%')
       .height('100%')
 
-      // 悬浮刷新入口：放在添加按钮上方，手动拉取最新数据，省去重启应用
-      Button() {
-        Text('↻')
-          .fontSize(22)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.brand_primary'))
-      }
-      .type(ButtonType.Circle)
-      .width(44)
-      .height(44)
-      .backgroundColor($r('app.color.bg_card'))
-      .shadow({ radius: 10, color: '#22000000', offsetX: 0, offsetY: 3 })
-      // 与下方 54vp 的添加按钮右边缘对齐（而非中心对齐）：直径不同时，
-      // 只有右边缘齐平，视觉上才像同一组悬浮按钮
-      .margin({ right: 18, bottom: 142 })
-      .onClick((): void => {
-        this.manualRefresh();
+      // 悬浮刷新入口：上方右距 22、直径 44；下方右距 16、直径 56，两者右边缘均距屏右 16vp
+      HmFabButton({
+        isPrimaryFab: false,
+        iconKind: 'refresh',
+        onAction: (): void => {
+          this.manualRefresh();
+        }
       })
+        .margin({ right: 16, bottom: AppTheme.NAV_BOTTOM_HEIGHT + 68 })
 
       // 悬浮添加入口：空态文案指向此处，必须真实存在
-      Button() {
-        Text('+')
-          .fontSize(30)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(Color.White)
-      }
-      .type(ButtonType.Circle)
-      .width(54)
-      .height(54)
-      .backgroundColor($r('app.color.brand_primary'))
-      .shadow({ radius: 14, color: '#33000000', offsetX: 0, offsetY: 4 })
-      .margin({ right: 18, bottom: 76 })
-      .onClick((): void => {
-        this.openCourseCreate();
+      HmFabButton({
+        isPrimaryFab: true,
+        iconKind: 'plus',
+        onAction: (): void => {
+          this.openCourseCreate();
+        }
       })
+        .margin({ right: AppTheme.SPACE_LG, bottom: AppTheme.NAV_BOTTOM_HEIGHT + 12 })
     }
     .width('100%')
     .height('100%')

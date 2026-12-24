@@ -31,6 +31,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   private loadMainPage(windowStage: window.WindowStage): void {
+    this.applySystemBars(windowStage);
     windowStage.loadContent('pages/Index', (err: BusinessError): void => {
       if (err.code) {
         AppLogger.error(`加载首页失败: ${JSON.stringify(err)}`);
@@ -38,6 +39,24 @@ export default class EntryAbility extends UIAbility {
       }
       AppLogger.info('首页加载完成');
     });
+  }
+
+  /** 白色主体下让状态栏/导航栏与页面底色融为一体，文字保持深色可读 */
+  private applySystemBars(windowStage: window.WindowStage): void {
+    try {
+      const mainWindow: window.Window = windowStage.getMainWindowSync();
+      const isDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      mainWindow.setWindowSystemBarProperties({
+        statusBarColor: isDark ? '#121417' : '#FFFFFF',
+        navigationBarColor: isDark ? '#121417' : '#FFFFFF',
+        statusBarContentColor: isDark ? '#F2F4F8' : '#182431',
+        navigationBarContentColor: isDark ? '#F2F4F8' : '#182431'
+      }).catch((err: BusinessError): void => {
+        AppLogger.warn(`系统栏样式设置失败: ${err.message}`);
+      });
+    } catch (error) {
+      AppLogger.warn('系统栏样式调用异常');
+    }
   }
 
   onWindowStageDestroy(): void {

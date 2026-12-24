@@ -2,19 +2,31 @@
   "color": [
     {
       "name": "start_window_background",
-      "value": "#000000"
+      "value": "#121417"
     },
     {
       "name": "bg_page",
-      "value": "#121418"
+      "value": "#121417"
     },
     {
       "name": "bg_card",
-      "value": "#1C1F26"
+      "value": "#1C2028"
     },
     {
       "name": "bg_subtle",
-      "value": "#242830"
+      "value": "#262B35"
+    },
+    {
+      "name": "bg_grouped",
+      "value": "#171A21"
+    },
+    {
+      "name": "today_column_bg",
+      "value": "#162033"
+    },
+    {
+      "name": "bg_pressed_neutral",
+      "value": "#323A48"
     },
     {
       "name": "text_primary",
@@ -22,47 +34,79 @@
     },
     {
       "name": "text_secondary",
-      "value": "#A0A6B0"
+      "value": "#A6AEBB"
     },
     {
       "name": "text_tertiary",
-      "value": "#6E7480"
+      "value": "#858E9C"
     },
     {
       "name": "brand_primary",
-      "value": "#5C9BFF"
+      "value": "#4A86F8"
+    },
+    {
+      "name": "brand_primary_pressed",
+      "value": "#2B68DC"
     },
     {
       "name": "brand_soft",
-      "value": "#1E2C44"
+      "value": "#1B2C4A"
+    },
+    {
+      "name": "brand_soft_pressed",
+      "value": "#243D66"
     },
     {
       "name": "divider",
-      "value": "#2A2E37"
+      "value": "#272C36"
+    },
+    {
+      "name": "border_subtle",
+      "value": "#2D3340"
+    },
+    {
+      "name": "shadow_card",
+      "value": "#40000000"
     },
     {
       "name": "danger",
-      "value": "#FF6B6B"
+      "value": "#FF6B5E"
+    },
+    {
+      "name": "danger_soft",
+      "value": "#3A1E1C"
+    },
+    {
+      "name": "danger_soft_pressed",
+      "value": "#4E2623"
     },
     {
       "name": "success",
-      "value": "#4CAF8E"
+      "value": "#4CC38A"
+    },
+    {
+      "name": "success_soft",
+      "value": "#163529"
     },
     {
       "name": "warning",
       "value": "#F0A94A"
     },
     {
+      "name": "warning_soft",
+      "value": "#3A2A14"
+    },
+    {
       "name": "grade_excellent_bg",
-      "value": "#1E2C44"
+      "value": "#1B2C4A"
     },
     {
       "name": "grade_excellent_fg",
-      "value": "#8CB4FF"
+      "value": "#7FAEFF"
     },
     {
       "name": "grade_good_bg",
-      "value": "#17352C"
+      "value": "#163529"
     },
     {
       "name": "grade_good_fg",
@@ -70,19 +114,19 @@
     },
     {
       "name": "grade_fail_bg",
-      "value": "#3A1F22"
+      "value": "#3A1E1C"
     },
     {
       "name": "grade_fail_fg",
-      "value": "#FF7B7F"
+      "value": "#FF8A80"
     },
     {
       "name": "grade_unknown_bg",
-      "value": "#242830"
+      "value": "#262B35"
     },
     {
       "name": "grade_unknown_fg",
-      "value": "#A0A6B0"
+      "value": "#A6AEBB"
     }
   ]
 }

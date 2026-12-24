@@ -6,6 +6,7 @@ import { CourseInfo } from '../domain/CourseInfo';
 import { formatDeadline } from '../domain/TaskFormatter';
 import { StepperControl } from '../components/StepperControl';
 import { CampusLoadingView } from '../components/StateViews';
+import { HmButton, HmChip, HmIcon, HmSectionTitle, HmSegmentBar } from '../components/HmNative';
 import { AppLogger } from '../common/AppLogger';
 
 const MINUTE_CHOICES: number[] = [0, 15, 30, 45];
@@ -16,6 +17,7 @@ const MINUTE_CHOICES: number[] = [0, 15, 30, 45];
  */
 @Component
 export struct TaskEditPage {
+  @State datePillPressed: boolean = false
   navStack: NavPathStack = new NavPathStack();
 
   @State editTaskId: string = '';
@@ -210,14 +212,17 @@ export struct TaskEditPage {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
         Text('标题')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(64)
         TextInput({ placeholder: '如：高数第三章习题', text: this.titleText })
           .layoutWeight(1)
-          .height(40)
+          .height(AppTheme.INPUT_HEIGHT)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.titleText = value;
           })
@@ -225,64 +230,81 @@ export struct TaskEditPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
+      Divider().color($r('app.color.divider'))
+
       Row() {
         Text('类型')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
-        Row({ space: 6 }) {
-          ForEach(['作业', '考试'], (kindText: string, kindIndex: number) => {
-            Text(kindText)
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontColor(this.selectedKind === kindIndex
-                ? Color.White
-                : $r('app.color.text_primary'))
-              .padding({ left: 16, right: 16, top: 6, bottom: 6 })
-              .backgroundColor(this.selectedKind === kindIndex
-                ? $r('app.color.brand_primary')
-                : $r('app.color.bg_subtle'))
-              .borderRadius(AppTheme.RADIUS_PILL)
-              .onClick((): void => {
-                this.selectedKind = kindIndex;
-              })
-          }, (kindText: string, kindIndex: number): string => `k_${kindIndex}`)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(64)
+        Row() {
+          HmSegmentBar({
+            segmentLabels: ['作业', '考试'],
+            selectedIndex: this.selectedKind === 1 ? 1 : 0,
+            segmentHeight: 32,
+            onSelectIndex: (index: number): void => {
+              this.selectedKind = index;
+            }
+          })
         }
         .layoutWeight(1)
-        .justifyContent(FlexAlign.End)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   DeadlineSection() {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
-        Text('截止')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
-        Text(formatDeadline(this.dueAtMs))
-          .fontSize(AppTheme.FONT_BODY)
-          .fontColor($r('app.color.brand_primary'))
-          .layoutWeight(1)
-          .textAlign(TextAlign.End)
-          .onClick((): void => {
-            this.pickDate();
+        Text('截止日期')
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(76)
+        Row({ space: 4 }) {
+          Text(formatDeadline(this.dueAtMs))
+            .fontSize(AppTheme.FONT_SMALL)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.brand_primary'))
+          HmIcon({
+            iconKind: 'right',
+            iconSizeValue: 14,
+            iconColorValue: $r('app.color.brand_primary')
           })
+        }
+        .height(34)
+        .padding({ left: 12, right: 10 })
+        .backgroundColor($r('app.color.brand_soft'))
+        .borderRadius(AppTheme.RADIUS_PILL)
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: AppTheme.PRESS_SCALE_CHIP })
+        .backgroundColor(this.datePillPressed ? ($r('app.color.brand_soft_pressed')) : ($r('app.color.brand_soft')))
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.datePillPressed = true
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.datePillPressed = false
+      }
+    })
+        .onClick((): void => {
+          this.pickDate();
+        })
       }
       .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
       .alignItems(VerticalAlign.Center)
+
+      Divider().color($r('app.color.divider'))
 
       Row() {
         Text('小时')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
           .width(60)
         Row() {
           StepperControl({
@@ -304,28 +326,24 @@ export struct TaskEditPage {
 
       Row() {
         Text('分钟')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
           .width(60)
-        Row({ space: 6 }) {
+        Row({ space: 8 }) {
           ForEach(MINUTE_CHOICES, (minuteValue: number) => {
-            Text(minuteValue < 10 ? `0${minuteValue}` : `${minuteValue}`)
-              .fontSize(AppTheme.FONT_SMALL)
-              .fontColor(this.dueMinute === minuteValue
-                ? Color.White
-                : $r('app.color.text_primary'))
-              .width(40)
-              .height(30)
-              .textAlign(TextAlign.Center)
-              .backgroundColor(this.dueMinute === minuteValue
-                ? $r('app.color.brand_primary')
-                : $r('app.color.bg_subtle'))
-              .borderRadius(AppTheme.RADIUS_SM)
-              .onClick((): void => {
+            HmChip({
+              labelText: minuteValue < 10 ? `0${minuteValue}` : `${minuteValue}`,
+              isSelected: this.dueMinute === minuteValue,
+              chipStyle: 'pill',
+              chipHeight: 32,
+              chipPaddingH: 12,
+              onAction: (): void => {
                 this.dueMinute = minuteValue;
                 this.rebuildDueAt();
-              })
-          }, (minuteValue: number): string => `m_${minuteValue}`)
+              }
+            })
+          }, (minuteValue: number): string =>
+            `m_${minuteValue}_${this.dueMinute === minuteValue ? 1 : 0}`)
         }
         .layoutWeight(1)
         .justifyContent(FlexAlign.End)
@@ -334,9 +352,10 @@ export struct TaskEditPage {
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   @Builder
@@ -344,9 +363,9 @@ export struct TaskEditPage {
     Column({ space: AppTheme.SPACE_MD }) {
       Row() {
         Text('关联课程')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width(64)
         Text('选填，点选可取消')
           .fontSize(AppTheme.FONT_CAPTION)
           .fontColor($r('app.color.text_tertiary'))
@@ -362,22 +381,20 @@ export struct TaskEditPage {
           .width('100%')
       } else {
         Scroll() {
-          Row({ space: 6 }) {
+          Row({ space: 8 }) {
             ForEach(this.courseChoices, (courseItem: CourseInfo) => {
-              Text(courseItem.courseName)
-                .fontSize(AppTheme.FONT_SMALL)
-                .fontColor(this.relatedCourseId === courseItem.courseId
-                  ? Color.White
-                  : $r('app.color.text_primary'))
-                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                .backgroundColor(this.relatedCourseId === courseItem.courseId
-                  ? courseItem.colorHex
-                  : $r('app.color.bg_subtle'))
-                .borderRadius(AppTheme.RADIUS_PILL)
-                .onClick((): void => {
+              HmChip({
+                labelText: courseItem.courseName,
+                isSelected: this.relatedCourseId === courseItem.courseId,
+                chipStyle: 'pill',
+                chipHeight: 34,
+                chipPaddingH: 13,
+                onAction: (): void => {
                   this.pickCourse(courseItem);
-                })
-            }, (courseItem: CourseInfo): string => `rc_${courseItem.courseId}`)
+                }
+              })
+            }, (courseItem: CourseInfo): string =>
+              `rc_${courseItem.courseId}_${this.relatedCourseId === courseItem.courseId ? 1 : 0}`)
           }
         }
         .width('100%')
@@ -385,27 +402,34 @@ export struct TaskEditPage {
         .scrollBar(BarState.Off)
       }
 
-      Row() {
+      Divider().color($r('app.color.divider'))
+
+      Column({ space: AppTheme.SPACE_SM }) {
         Text('备注')
-          .fontSize(AppTheme.FONT_SMALL)
-          .fontColor($r('app.color.text_secondary'))
-          .width(60)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .width('100%')
         TextArea({ placeholder: '选填', text: this.remarkText })
-          .layoutWeight(1)
-          .height(64)
+          .width('100%')
+          .height(80)
+          .fontSize(14)
+          .fontColor($r('app.color.text_primary'))
+          .placeholderColor($r('app.color.text_tertiary'))
+          .padding(AppTheme.SPACE_MD)
           .backgroundColor($r('app.color.bg_subtle'))
-          .borderRadius(AppTheme.RADIUS_SM)
+          .borderRadius(AppTheme.RADIUS_MD)
           .onChange((value: string): void => {
             this.remarkText = value;
           })
       }
       .width('100%')
-      .alignItems(VerticalAlign.Top)
+      .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .padding(AppTheme.SPACE_LG)
+    .padding(AppTheme.CARD_PADDING)
     .backgroundColor($r('app.color.bg_card'))
     .borderRadius(AppTheme.RADIUS_LG)
+    .border({ width: 1, color: $r('app.color.border_subtle') })
   }
 
   build() {
@@ -415,27 +439,33 @@ export struct TaskEditPage {
       } else {
         Column() {
           Scroll() {
-            Column({ space: AppTheme.SPACE_MD }) {
+            Column({ space: AppTheme.SPACE_SM }) {
+              HmSectionTitle({ sectionTitle: '事项内容' })
               this.TitleSection()
+              HmSectionTitle({ sectionTitle: '截止时间' })
+                .margin({ top: AppTheme.SPACE_SM })
               this.DeadlineSection()
+              HmSectionTitle({ sectionTitle: '关联与备注' })
+                .margin({ top: AppTheme.SPACE_SM })
               this.RelatedSection()
               if (!this.isNewTask) {
-                Button(this.isRemovingTask ? '删除中…' : '删除事项')
-                  .width('100%')
-                  .height(AppTheme.TOUCH_MIN)
-                  .fontSize(AppTheme.FONT_SMALL)
-                  .fontColor($r('app.color.danger'))
-                  .backgroundColor($r('app.color.bg_card'))
-                  .borderRadius(AppTheme.RADIUS_MD)
-                  .border({ width: 1, color: $r('app.color.danger') })
-                  .enabled(!this.isRemovingTask)
-                  .onClick((): void => {
-                    this.confirmDelete();
+                Row() {
+                  HmButton({
+                    labelText: this.isRemovingTask ? '删除中…' : '删除事项',
+                    btnVariant: 'dangerOutline',
+                    leadingIcon: 'trash',
+                    btnEnabled: !this.isRemovingTask,
+                    onAction: (): void => {
+                      this.confirmDelete();
+                    }
                   })
+                }
+                .width('100%')
+                .margin({ top: AppTheme.SPACE_MD })
               }
             }
             .width('100%')
-            .padding(AppTheme.SPACE_LG)
+            .padding(AppTheme.PAGE_HORIZONTAL)
           }
           .layoutWeight(1)
           .width('100%')
@@ -443,31 +473,31 @@ export struct TaskEditPage {
           .scrollBar(BarState.Off)
 
           Row() {
-            Button(this.isSaving ? '保存中…' : (this.isNewTask ? '添加事项' : '保存修改'))
-              .width('100%')
-              .height(AppTheme.TOUCH_MIN + 4)
-              .fontSize(AppTheme.FONT_BODY)
-              .fontColor(Color.White)
-              .backgroundColor($r('app.color.brand_primary'))
-              .borderRadius(AppTheme.RADIUS_MD)
-              .enabled(!this.isSaving)
-              .onClick((): void => {
+            HmButton({
+              labelText: this.isSaving ? '保存中…' : (this.isNewTask ? '添加事项' : '保存修改'),
+              btnVariant: 'primary',
+              btnHeightValue: AppTheme.PRIMARY_BUTTON_HEIGHT,
+              btnEnabled: !this.isSaving,
+              onAction: (): void => {
                 this.save();
-              })
+              }
+            })
           }
           .width('100%')
           .padding({
-            left: AppTheme.SPACE_LG,
-            right: AppTheme.SPACE_LG,
-            top: AppTheme.SPACE_SM,
+            left: AppTheme.PAGE_HORIZONTAL,
+            right: AppTheme.PAGE_HORIZONTAL,
+            top: AppTheme.SPACE_MD,
             bottom: AppTheme.SPACE_LG
           })
+          .backgroundColor($r('app.color.bg_card'))
+          .border({ width: { top: 1 }, color: $r('app.color.divider') })
         }
         .width('100%')
         .height('100%')
       }
     }
-    .title(this.isNewTask ? '添加事项' : '编辑事项')
+    .title(this.isNewTask ? '添加事项' : '编辑事项', { backgroundColor: $r('app.color.bg_page') })
     .backgroundColor($r('app.color.bg_page'))
     .onReady((context: NavDestinationContext): void => {
       this.editTaskId = (context.pathInfo.param as TaskEditParam).taskId;
