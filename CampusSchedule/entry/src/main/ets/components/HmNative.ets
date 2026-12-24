@@ -292,23 +292,23 @@ export struct HmFabButton {
     Button() {
       HmIcon({
         iconKind: this.iconKind,
-        iconSizeValue: this.isPrimaryFab ? 26 : 20,
+        iconSizeValue: this.isPrimaryFab ? 26 : 22,
         iconColorValue: this.isPrimaryFab ? Color.White : $r('app.color.brand_primary')
       })
     }
     .type(ButtonType.Circle)
-    .width(this.isPrimaryFab ? 56 : 44)
-    .height(this.isPrimaryFab ? 56 : 44)
+    .width(this.isPrimaryFab ? 56 : 48)
+    .height(this.isPrimaryFab ? 56 : 48)
     .padding(0)
     .backgroundColor(this.isPrimaryFab
       ? (this.isTouchDown ? $r('app.color.brand_primary_pressed') : $r('app.color.brand_primary'))
       : $r('app.color.bg_card'))
     .border({ width: this.isPrimaryFab ? 0 : 1, color: $r('app.color.border_subtle') })
     .shadow({
-      radius: this.isTouchDown ? 5 : (this.isPrimaryFab ? 16 : 10),
+      radius: this.isTouchDown ? 5 : (this.isPrimaryFab ? 16 : 12),
       color: this.isPrimaryFab ? '#330A59F7' : $r('app.color.shadow_card'),
       offsetX: 0,
-      offsetY: this.isTouchDown ? 2 : 5
+      offsetY: this.isTouchDown ? 2 : 4
     })
     .animation({ duration: 180, curve: Curve.EaseOut })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })

@@ -30,6 +30,7 @@ const MS_PER_DAY: number = 24 * 60 * 60 * 1000;
 export struct WeekSchedulePage {
   @State topBarPressKey: string = ''
   @State pressedCourseKey: string = ''
+  @State bottomNavPress: string = ''
   navStack: NavPathStack = new NavPathStack();
 
   @State courseList: CourseInfo[] = [];
@@ -46,6 +47,7 @@ export struct WeekSchedulePage {
   @StorageLink('scheduleVersion') @Watch('onScheduleSignal') scheduleVersion: number = 0;
   /** 可见性自动刷新的节流时间戳，避免与 aboutToAppear 重复加载 */
   private lastAutoReloadMs: number = 0;
+  private lastSwipeFlipMs: number = 0;
   /** 本次进程是否已按当前教学周重建过提醒（冷启动重建一次即可） */
   private hasBuiltReminders: boolean = false;
 
@@ -125,6 +127,35 @@ export struct WeekSchedulePage {
     this.rebuildGrid();
   }
 
+  /** 左右滑动翻周：左滑下一周、右滑上一周；带节流与非阻塞周次浮标提示 */
+  private handleWeekSwipe(event: GestureEvent): void {
+    const offsetX: number = event.offsetX;
+    if (Math.abs(offsetX) < 48) {
+      return;
+    }
+    const nowMs: number = Date.now();
+    if (nowMs - this.lastSwipeFlipMs < 350) {
+      return;
+    }
+    this.lastSwipeFlipMs = nowMs;
+    if (offsetX < 0) {
+      if (this.currentWeek < this.semesterConf.totalWeeks) {
+        this.shiftWeek(1);
+      } else {
+        this.getUIContext().getPromptAction().showToast({
+          message: `已到最后一教学周（第 ${this.semesterConf.totalWeeks} 周）`
+        });
+      }
+    } else {
+      if (this.currentWeek > 1) {
+        this.shiftWeek(-1);
+      } else {
+        this.getUIContext().getPromptAction().showToast({ message: '已经是第 1 周' });
+      }
+    }
+  }
+
+
   private openCourseDetail(courseId: string): void {
     const param: CourseDetailParam = { courseId: courseId };
     this.navStack.pushPath({ name: RouteNames.COURSE_DETAIL, param: param });
@@ -137,17 +168,17 @@ export struct WeekSchedulePage {
 
   private openTaskCenter(): void {
     const param: TaskCenterParam = { tabIndex: 0 };
-    this.navStack.pushPath({ name: RouteNames.TASK_CENTER, param: param });
+    this.navStack.pushPath({ name: RouteNames.TASK_CENTER, param: param }, { animated: false });
   }
 
   private openGrades(): void {
     const param: EmptyRouteParam = { from: 'week' };
-    this.navStack.pushPath({ name: RouteNames.GRADES, param: param });
+    this.navStack.pushPath({ name: RouteNames.GRADES, param: param }, { animated: false });
   }
 
   private openSettings(): void {
     const param: EmptyRouteParam = { from: 'week' };
-    this.navStack.pushPath({ name: RouteNames.SETTINGS, param: param });
+    this.navStack.pushPath({ name: RouteNames.SETTINGS, param: param }, { animated: false });
   }
 
   private isTodayColumn(dayOfWeek: number): boolean {
@@ -440,7 +471,15 @@ export struct WeekSchedulePage {
     .height(AppTheme.NAV_BOTTOM_HEIGHT)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
+    .backgroundColor(this.bottomNavPress === targetKind ? $r('app.color.bg_subtle') : Color.Transparent)
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
+    .onTouch((ev: TouchEvent): void => {
+      if (ev.type === TouchType.Down) {
+        this.bottomNavPress = targetKind;
+      } else if (ev.type === TouchType.Up || ev.type === TouchType.Cancel) {
+        this.bottomNavPress = '';
+      }
+    })
     .onClick((): void => {
       if (targetKind === 'tasks') {
         this.openTaskCenter();
@@ -491,41 +530,53 @@ export struct WeekSchedulePage {
           .layoutWeight(1)
           .width('100%')
         } else {
-          Scroll() {
-            Column() {
-              if (this.courseList.length === 0) {
-                Row({ space: AppTheme.SPACE_SM }) {
-                  HmIcon({
-                    iconKind: 'calendar_plus',
-                    iconSizeValue: 18,
-                    iconColorValue: $r('app.color.brand_primary')
-                  })
-                  Text('还没有课程')
-                    .fontSize(AppTheme.FONT_SMALL)
-                    .fontColor($r('app.color.text_primary'))
-                    .fontWeight(FontWeight.Medium)
-                  Text('点右下角 + 添加第一门课')
-                    .fontSize(AppTheme.FONT_SMALL)
-                    .fontColor($r('app.color.brand_primary'))
-                    .layoutWeight(1)
-                    .textAlign(TextAlign.End)
+          Stack({ alignContent: Alignment.Top }) {
+            Scroll() {
+              Column() {
+                if (this.courseList.length === 0) {
+                  Row({ space: AppTheme.SPACE_SM }) {
+                    HmIcon({
+                      iconKind: 'calendar_plus',
+                      iconSizeValue: 18,
+                      iconColorValue: $r('app.color.brand_primary')
+                    })
+                    Text('还没有课程')
+                      .fontSize(AppTheme.FONT_SMALL)
+                      .fontColor($r('app.color.text_primary'))
+                      .fontWeight(FontWeight.Medium)
+                    Text('点右下角 + 添加第一门课')
+                      .fontSize(AppTheme.FONT_SMALL)
+                      .fontColor($r('app.color.brand_primary'))
+                      .layoutWeight(1)
+                      .textAlign(TextAlign.End)
+                  }
+                  .width('100%')
+                  .padding({ left: AppTheme.SPACE_MD, right: AppTheme.SPACE_MD, top: 10, bottom: 10 })
+                  .backgroundColor($r('app.color.brand_soft'))
+                  .borderRadius(AppTheme.RADIUS_MD)
+                  .alignItems(VerticalAlign.Center)
+                  .margin({ left: 6, right: 6, top: 10, bottom: 4 })
                 }
-                .width('100%')
-                .padding({ left: AppTheme.SPACE_MD, right: AppTheme.SPACE_MD, top: 10, bottom: 10 })
-                .backgroundColor($r('app.color.brand_soft'))
-                .borderRadius(AppTheme.RADIUS_MD)
-                .alignItems(VerticalAlign.Center)
-                .margin({ left: 6, right: 6, top: 10, bottom: 4 })
-              }
 
-              this.ScheduleGrid()
+                this.ScheduleGrid()
+              }
+              .width('100%')
             }
             .width('100%')
+            .height('100%')
+            .scrollBar(BarState.Off)
+            .align(Alignment.TopStart)
+
           }
           .layoutWeight(1)
           .width('100%')
-          .scrollBar(BarState.Off)
-          .align(Alignment.TopStart)
+          // 横向滑动翻周与纵向滚动网格互不干扰：仅响应明确的左右手势
+          .parallelGesture(
+            PanGesture({ fingers: 1, direction: PanDirection.Horizontal, distance: 32 })
+              .onActionEnd((event: GestureEvent): void => {
+                this.handleWeekSwipe(event);
+              })
+          )
         }
 
         this.BottomBar()
@@ -533,7 +584,7 @@ export struct WeekSchedulePage {
       .width('100%')
       .height('100%')
 
-      // 悬浮刷新入口：上方右距 22、直径 44；下方右距 16、直径 56，两者右边缘均距屏右 16vp
+      // 悬浮刷新入口：直径 48vp，右边距 20vp，与下方 56vp 主按钮（右距 16vp）圆心同轴，间距 12vp
       HmFabButton({
         isPrimaryFab: false,
         iconKind: 'refresh',
@@ -541,7 +592,7 @@ export struct WeekSchedulePage {
           this.manualRefresh();
         }
       })
-        .margin({ right: 16, bottom: AppTheme.NAV_BOTTOM_HEIGHT + 68 })
+        .margin({ right: 20, bottom: AppTheme.NAV_BOTTOM_HEIGHT + 14 + 56 + 12 })
 
       // 悬浮添加入口：空态文案指向此处，必须真实存在
       HmFabButton({
@@ -551,7 +602,7 @@ export struct WeekSchedulePage {
           this.openCourseCreate();
         }
       })
-        .margin({ right: AppTheme.SPACE_LG, bottom: AppTheme.NAV_BOTTOM_HEIGHT + 12 })
+        .margin({ right: 16, bottom: AppTheme.NAV_BOTTOM_HEIGHT + 14 })
     }
     .width('100%')
     .height('100%')
